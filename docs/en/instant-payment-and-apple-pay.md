@@ -38,7 +38,7 @@ pub async fn start(simplepay: &SimplePay) -> Result<(), Error> {
 - `6`: deeplink and NFC
 - `7`: all three
 
-A transaction that is still in the `INIT` status can be cancelled with `payment().cancel()`; see [Query, refund and cancel](query-refund-cancel.md).
+A transaction that is still in the `INIT` status can be cancelled with `payment().cancel()`; see [Query, refund and cancel](query-refund-cancel.md). In SimplePay's sandbox a started instant payment is `INPAYMENT` at once, and the cancellation is refused.
 
 ## Apple Pay on your own checkout page
 
