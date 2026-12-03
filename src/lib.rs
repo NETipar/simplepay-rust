@@ -25,8 +25,8 @@ pub use dto::{
     BrowserData, CardData, CardStorageDoRequest, EamStartRequest, FinishRequest, FinishResponse,
     GooglePayButtonConfig, GooglePayDoRequest, GooglePayResponse, IpnMessage, Item, PaymentRequest,
     PaymentResponse, QueryResponse, Recurring, RecurringRequest, RedirectUrls, RefundRequest,
-    RefundResponse, RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest,
-    StatusResponse, TransactionRef,
+    RefundResponse, RtpDoRequest, RtpPayment, RtpQuery, RtpRef, RtpRefundRequest, RtpStartRequest,
+    StatusResponse, ThreeDsExternal, TransactionRef,
 };
 pub use enums::{BackEvent, Currency, PaymentMethod, PaymentStatus, TransactionType};
 pub use error::{ApiError, Error};

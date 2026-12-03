@@ -30,6 +30,8 @@ pub struct PaymentRequest {
     #[serde(serialize_with = "rust_decimal::serde::float::serialize")]
     total: Decimal,
     order_ref: String,
+    // Left out when empty: `may_select_email` lets the customer give it on the payment page.
+    #[serde(skip_serializing_if = "String::is_empty")]
     customer_email: String,
     language: String,
     url: String,
@@ -68,6 +70,27 @@ pub struct PaymentRequest {
     customer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     urls: Option<RedirectUrls>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_email: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_invoice: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_delivery: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mobil_app: Option<MobileApp>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    only_card_reg: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    legacy_card_register: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    legacy_recurring: Option<bool>,
+}
+
+/// The `mobilApp` object of a start request.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MobileApp {
+    simple_app_back_url: String,
 }
 
 impl PaymentRequest {
@@ -105,6 +128,13 @@ impl PaymentRequest {
             discount: None,
             customer: None,
             urls: None,
+            may_select_email: None,
+            may_select_invoice: None,
+            may_select_delivery: None,
+            mobil_app: None,
+            only_card_reg: None,
+            legacy_card_register: None,
+            legacy_recurring: None,
         }
     }
 
@@ -129,9 +159,44 @@ impl PaymentRequest {
         self
     }
 
+    /// Lets the customer give a delivery address on the payment page, when you don't know it.
+    /// List the two-letter codes of every country you deliver to; the customer chooses from them.
+    #[must_use]
+    pub fn may_select_delivery(
+        mut self,
+        countries: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.may_select_delivery = Some(countries.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The deeplink where the Simple application sends the customer back to your mobile
+    /// application, sent as `mobilApp.simpleAppBackUrl`.
+    #[must_use]
+    pub fn mobile_app_back_url(mut self, url: impl Into<String>) -> Self {
+        self.mobil_app = Some(MobileApp {
+            simple_app_back_url: url.into(),
+        });
+        self
+    }
+
     setters! {
         /// How long the payment stays open, instead of the configured timeout.
         timeout: Duration,
+        /// Lets the customer give their email address on the payment page, when you don't know
+        /// it. Start the request with an empty email address then.
+        may_select_email: bool,
+        /// Lets the customer give their billing data on the payment page, when you don't know it.
+        may_select_invoice: bool,
+        /// Marks a payment whose only purpose is to register the card: you won't charge its
+        /// amount. Sent as `onlyCardReg`.
+        only_card_reg: bool,
+        /// Registers the card the legacy way, for one-off payments you start later with or
+        /// without the customer. Sent as `legacyCardRegister`.
+        legacy_card_register: bool,
+        /// Registers the card the legacy way, for payments that repeat regularly. Sent as
+        /// `legacyRecurring`.
+        legacy_recurring: bool,
         /// The billing address.
         invoice: Address,
         /// The delivery address.

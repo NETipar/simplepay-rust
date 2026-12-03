@@ -49,6 +49,8 @@ pub struct CardStorageDoRequest {
     customer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     invoice: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    legacy_recurring: Option<bool>,
 }
 
 impl CardStorageDoRequest {
@@ -79,6 +81,7 @@ impl CardStorageDoRequest {
             browser: None,
             customer: None,
             invoice: None,
+            legacy_recurring: None,
         }
     }
 
@@ -112,6 +115,9 @@ impl CardStorageDoRequest {
         customer: String,
         /// The billing address.
         invoice: Address,
+        /// Marks the payment as recurring. Send it when the card was registered with
+        /// `legacy_recurring`. Sent as `legacyRecurring`.
+        legacy_recurring: bool,
     }
 }
 

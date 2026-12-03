@@ -5,7 +5,7 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use netipar_simplepay::{
     Address, AutoPaymentRequest, BrowserData, CardData, Currency, Item, SimplePay, SimplePayConfig,
-    TransactionType,
+    ThreeDsExternal, TransactionType,
 };
 
 mod common;
@@ -121,7 +121,11 @@ async fn an_auto_payment_sends_the_addresses_and_the_items(app: Application) {
                     "4024",
                     "Side Street 2",
                 ))
-                .items([Item::new("Product", 100)]),
+                .items([Item::new("Product", 100)])
+                .three_ds_external(ThreeDsExternal::new("01234567980123456789", "01", "ABCDEF"))
+                .shipping_cost(20)
+                .discount(10)
+                .pocket("09"),
         )
         .await
         .unwrap();
@@ -129,6 +133,13 @@ async fn an_auto_payment_sends_the_addresses_and_the_items(app: Application) {
     let (_, body) = sent(&http);
 
     assert_eq!(body["customer"], "Customer Name");
+    assert_eq!(
+        body["3DSecExternal"],
+        json!({"xid": "01234567980123456789", "eci": "01", "cavv": "ABCDEF"})
+    );
+    assert_eq!(body["shippingCost"], 20.0);
+    assert_eq!(body["discount"], 10.0);
+    assert_eq!(body["pocket"], "09");
     assert_eq!(body["invoice"]["city"], "Budapest");
     assert_eq!(body["delivery"]["city"], "Debrecen");
     assert_eq!(
@@ -159,9 +170,18 @@ async fn the_live_system_has_its_own_card_data_host() {
 
 #[test]
 fn debug_output_hides_the_card_data() {
-    let debug = format!("{:?}", request());
+    let debug = format!(
+        "{:?}",
+        request().three_ds_external(ThreeDsExternal::new(
+            "the-3ds-identifier",
+            "01",
+            "the-3ds-cryptogram"
+        ))
+    );
 
     assert!(debug.contains("Test Holder"), "{debug}");
+    assert!(!debug.contains("the-3ds-identifier"), "{debug}");
+    assert!(!debug.contains("the-3ds-cryptogram"), "{debug}");
     assert!(!debug.contains("4908366099900425"), "{debug}");
     assert!(!debug.contains("0130"), "{debug}");
     assert!(!debug.contains("123"), "{debug}");

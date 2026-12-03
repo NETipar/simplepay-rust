@@ -287,7 +287,8 @@ pub async fn examples(simplepay: &SimplePay, apple_token: &str, google_token: &s
 
 ```rust
 use netipar_simplepay::{
-    Currency, Error, RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest, SimplePay,
+    Currency, Error, RtpDoRequest, RtpPayment, RtpQuery, RtpRef, RtpRefundRequest, RtpStartRequest,
+    SimplePay,
 };
 
 pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
@@ -313,9 +314,9 @@ pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
     ))
     .await?;
 
-    rtp.query(Currency::Huf, RtpQuery::OrderRef("RTP-001".to_owned())).await?;
+    rtp.query(Currency::Huf, &RtpQuery::order_ref("RTP-001").detailed(true)).await?;
     rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15)).await?;
-    rtp.reverse(Currency::Huf, "102264204").await?;
+    rtp.reverse(Currency::Huf, RtpRef::Transaction("102264204".to_owned())).await?;
 
     Ok(())
 }

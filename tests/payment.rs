@@ -143,6 +143,13 @@ fn request_with_every_option() -> PaymentRequest {
         )
         .pending("https://example.com/payment/pending"),
     )
+    .may_select_email(true)
+    .may_select_invoice(true)
+    .may_select_delivery(["HU", "AT"])
+    .mobile_app_back_url("myAppS01234://payment/123456789")
+    .only_card_reg(true)
+    .legacy_card_register(true)
+    .legacy_recurring(true)
 }
 
 #[laravel::test(app = create_with_route)]
@@ -232,8 +239,46 @@ async fn start_sends_every_optional_field_under_its_official_name(app: Applicati
                 "timeout": "https://example.com/payment/timeout",
                 "pending": "https://example.com/payment/pending",
             },
+            "maySelectEmail": true,
+            "maySelectInvoice": true,
+            "maySelectDelivery": ["HU", "AT"],
+            "mobilApp": {"simpleAppBackUrl": "myAppS01234://payment/123456789"},
+            "onlyCardReg": true,
+            "legacyCardRegister": true,
+            "legacyRecurring": true,
         })
     );
+}
+
+#[laravel::test(app = create)]
+async fn start_leaves_out_an_email_address_the_customer_gives_on_the_payment_page(
+    app: Application,
+) {
+    let http = client::fake().with(
+        "*/v2/start",
+        signed(
+            &json!({"transactionId": 12345, "paymentUrl": "https://example.com/pay"}),
+            HUF_KEY,
+        ),
+    );
+    let simplepay = app.resolve::<SimplePay>().await;
+
+    let request = PaymentRequest::new(
+        Currency::Huf,
+        1500,
+        "ORD-001",
+        "",
+        "HU",
+        "https://example.com/payment/back",
+    )
+    .may_select_email(true);
+
+    simplepay.payment().start(&request).await.unwrap();
+
+    let (_, body) = sent(&http);
+
+    assert_eq!(body["maySelectEmail"], true);
+    assert!(body.get("customerEmail").is_none(), "{body}");
 }
 
 #[laravel::test(app = create)]

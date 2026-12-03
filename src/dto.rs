@@ -55,7 +55,7 @@ mod transaction_ref;
 
 pub use address::Address;
 pub use apple_pay::{ApplePayDoRequest, ApplePayStartRequest};
-pub use auto_payment::{AutoPaymentRequest, CardData};
+pub use auto_payment::{AutoPaymentRequest, CardData, ThreeDsExternal};
 pub use back::BackResponse;
 pub use browser::BrowserData;
 pub use card_storage::{CardStorageDoRequest, RecurringRequest};
@@ -69,6 +69,6 @@ pub use query::QueryResponse;
 pub use recurring::Recurring;
 pub use redirect_urls::RedirectUrls;
 pub use refund::{RefundRequest, RefundResponse};
-pub use rtp::{RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest};
+pub use rtp::{RtpDoRequest, RtpPayment, RtpQuery, RtpRef, RtpRefundRequest, RtpStartRequest};
 pub use status::StatusResponse;
 pub use transaction_ref::TransactionRef;
