@@ -1,2 +1,2 @@
-# "SimplePay" is the payment provider's name in prose, not an identifier that needs backticks.
-doc-valid-idents = ["SimplePay", ".."]
+# "SimplePay" and "OneClick" are the payment provider's names in prose, not identifiers that need backticks.
+doc-valid-idents = ["SimplePay", "OneClick", ".."]

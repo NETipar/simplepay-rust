@@ -3,7 +3,7 @@
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
 > [!WARNING]
-> The port is under development. The crate is not on crates.io yet. This version has the configuration, the signatures, the error codes and the API's enums; it makes no API call yet.
+> The port is under development. The crate is not on crates.io yet. This version starts, finishes, refunds, queries and cancels payments; card storage, Request to Pay, Apple Pay, Google Pay and the IPN and back routes are not ported yet.
 
 ## Installation
 
@@ -67,16 +67,103 @@ let app = Application::configure()
 
 ## Usage
 
-Inject the client into a handler:
+Inject the client into a handler, and reach the payment calls through `payment()`.
+
+### Start a payment
 
 ```rust
 use laravel::container::Inject;
-use netipar_simplepay::SimplePay;
+use laravel::prelude::*;
+use netipar_simplepay::{Address, Currency, PaymentMethod, PaymentRequest, SimplePay};
 
-pub async fn environment(simplepay: Inject<SimplePay>) -> &'static str {
-    if simplepay.is_sandbox() { "sandbox" } else { "live" }
+pub async fn pay(simplepay: Inject<SimplePay>) -> laravel::Result<Redirect> {
+    let request = PaymentRequest::new(
+        Currency::Huf,
+        2500,
+        "ORDER-123",
+        "customer@example.com",
+        "HU",
+        "https://example.com/simplepay/back",
+    )
+    .methods([PaymentMethod::Card])
+    .invoice(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"));
+
+    let response = simplepay.payment().start(&request).await?;
+
+    // Store response.transaction_id with your order, then send the customer to the payment page.
+    Ok(Redirect::to(response.payment_url))
 }
 ```
+
+Amounts are decimals (`netipar_simplepay::Decimal`, re-exported from `rust_decimal`); a whole number such as `2500` converts on its own. The payment times out after `SIMPLEPAY_TIMEOUT` seconds unless the request sets its own `timeout`.
+
+### Two-step payment
+
+Start the payment with `.two_step(true)` to only reserve the amount, then charge all or part of it:
+
+```rust
+use netipar_simplepay::{Currency, Error, FinishRequest, FinishResponse, SimplePay};
+
+pub async fn capture(simplepay: &SimplePay, transaction_id: u64) -> Result<FinishResponse, Error> {
+    // Charges 20 000 of the 25 400 forints the payment reserved.
+    let request = FinishRequest::new(Currency::Huf, transaction_id, "ORDER-123", 20_000, 25_400);
+
+    simplepay.payment().finish(&request).await
+}
+```
+
+### Refund, query, status and cancel
+
+`query`, `status` and `cancel` take the transaction's SimplePay identifier or your order reference:
+
+```rust
+use netipar_simplepay::{Currency, Error, PaymentStatus, RefundRequest, SimplePay};
+
+pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
+    let payment = simplepay.payment();
+
+    let refund = payment
+        .refund(&RefundRequest::new(Currency::Huf, 502_272_810, "ORDER-123", 1000))
+        .await?;
+    println!("{} is left of the payment", refund.remaining_total);
+
+    // The transaction with its details...
+    let transaction = payment.query(Currency::Huf, 502_272_810).await?;
+    println!("{} paid {}", transaction.order_ref, transaction.total);
+
+    // ...or only its status, which is lighter and suits polling.
+    let status = payment.status(Currency::Huf, "ORDER-123").await?;
+    if status.end_state && status.status == PaymentStatus::Finished {
+        // Fulfil the order.
+    }
+
+    payment.cancel(Currency::Huf, "ORDER-124").await?;
+
+    Ok(())
+}
+```
+
+### Errors
+
+Every call returns `netipar_simplepay::Error`. When SimplePay answers with error codes, the error is `Error::Api`, which keeps the codes and the whole response body:
+
+```rust
+use netipar_simplepay::{Error, ErrorCode};
+
+fn describe(error: &Error) -> String {
+    match error {
+        Error::Api(api) if api.has(ErrorCode::THREE_DS_CHALLENGE_REDIRECT) => {
+            // The customer has to complete a 3DS challenge at this URL.
+            format!("redirect to {}", api.body()["redirectUrl"])
+        }
+        other => other.to_string(),
+    }
+}
+```
+
+### Logging
+
+The client writes a `debug` event for every request and response on the `netipar_simplepay` target, with card data and tokens masked. Enable it with a log level such as `LOG_LEVEL=info,netipar_simplepay=debug`.
 
 ### Signatures
 

@@ -29,6 +29,25 @@ fn signs_a_body_as_the_php_package_does() {
     }
 }
 
+/// The worked example of SimplePay's developer documentation (section 3.2): the published key of
+/// the public sandbox merchant `PUBLICTESTHUF`, a start request, and its signature.
+#[test]
+fn signs_the_example_of_the_official_documentation() {
+    let key = "FxDa5w314kLlNseq2sKuVwaqZshZT5d6";
+    let body = concat!(
+        r#"{"salt":"f2dbffcef9a3ab94b618ddb59f0da637","merchant":"PUBLICTESTHUF","#,
+        r#""orderRef":"1853354717597262343977","currency":"HUF","#,
+        r#""customerEmail":"sdk_test@simplepay.com","language":"HU","#,
+        r#""sdkVersion":"SimplePay_PHP_SDK_2.1.5_250731:819df13a2304433007f4e3159610f623","#,
+        r#""methods":["CARD"],"total":"25","timeout":"2025-10-06T07:00:34+02:00","#,
+        r#""url":"https:\/\/sdk.simplepay.hu\/back.php"}"#,
+    );
+    let expected = "ioi43JEN1utnzPTdJGjuU7we8zgyWh7s0NILYgN0PYLej3OnyjFohbI3YZ747J0v";
+
+    assert_eq!(signature::sign(key, body), expected);
+    assert!(signature::verify(key, body, expected));
+}
+
 #[test]
 fn ignores_whitespace_around_the_secret_key() {
     assert_eq!(
