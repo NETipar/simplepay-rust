@@ -9,7 +9,9 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 - Require `laravel-rust` with a caret version, never an exact pin: an exact pin conflicts with the version an application chose.
 - Keep the crate name (`netipar-simplepay`), the import name (`netipar_simplepay`), Cargo metadata, documentation, and examples aligned.
 - Keep tests focused on observable package behavior through the public API: provider wiring, configuration, routes, and documentation promises.
-- The examples in `README.md` and in the Markdown guides under `docs/` run as doctests (`build.rs` hands the guides to rustdoc). Hide setup on `# ` lines, and assert what the example promises.
+- The examples in `README.md` and in the Markdown guides under `docs/` run as doctests (`build.rs` hands the guides to rustdoc). Hide setup on `# ` lines, and assert what the example promises. Never indent a code block with four spaces in a guide: rustdoc would run it as Rust.
+- Consumer documentation is bilingual: keep `docs/en/` and `docs/hu/` in sync with each other and with the README. A Hungarian guide has the same code blocks as its English pair, with English code comments; only the prose is translated. The README's Documentation table lists every guide in both languages.
+- `docs/en/error-codes.md` and `docs/hu/hibakodok.md` list every code of `src/error_code.rs` with an English and a Hungarian description. Add a new code to both tables.
 
 ## Port Rules
 
@@ -22,15 +24,15 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 ## Quick Commands
 
 - Formatting check: `cargo fmt --all -- --check`
-- Lints: `cargo clippy --locked --all-targets -- -D warnings`
-- Tests: `cargo test --locked --all-targets`
-- Doctests: `cargo test --locked --doc`
-- Documentation: `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps`
+- Lints: `cargo clippy --locked --all-targets --all-features -- -D warnings`
+- Tests: `cargo test --locked --all-targets --all-features` (and once without `--all-features`: the default build serves no assets)
+- Doctests: `cargo test --locked --doc --all-features`
+- Documentation: `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --all-features`
 - Package contents: `cargo package --locked --list`
 
 ## Architecture
 
-- `src/provider.rs`: `SimplePayServiceProvider` sets the package's config section from the environment and registers the `SimplePay` singleton.
+- `src/provider.rs`: `SimplePayServiceProvider` sets the package's config section from the environment and registers the `SimplePay` singleton. With the `assets` Cargo feature it also embeds `public/` (SimplePay's logos, copied from the PHP package without the designers' source files) and serves it under `/vendor/simplepay`; the feature is off by default, because the images add about 5.5 MB to an application's binary.
 - `src/config.rs`: `SimplePayConfig` is built by `from_env` with `Env::get`, which records an invalid value so the application refuses to start. Merchant accounts are keyed by `Currency` (`merchant`, `merchant_by_id`); `Merchant` hides its secret key in `Debug`. An application overrides fields in `with_config`.
 - `src/signature.rs`: `signature::sign` and `signature::verify` (HMAC-SHA384, base64, over raw bytes; the key is trimmed, as in the PHP package).
 - `src/enums.rs`: values the package sends are closed enums (`Currency`, `PaymentMethod`, `TransactionType`), where an unknown value is a read error. Values SimplePay sends are open enums (`PaymentStatus`, `BackEvent`) with an `Unknown(String)` variant, so a new value never breaks reading a response or a notification.

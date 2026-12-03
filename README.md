@@ -3,7 +3,9 @@
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
 > [!WARNING]
-> The port is under development. The crate is not on crates.io yet, and it has not run against SimplePay's sandbox. It covers the API calls, the IPN and back routes and the events of the PHP package; the logo assets are not ported yet.
+> The port is under development. The crate is not on crates.io yet, and it has not run against SimplePay's sandbox. It covers the API calls, the IPN and back routes, the events and the logo assets of the PHP package.
+
+The guides are in English and in Hungarian: see [Documentation](#documentation). Magyar útmutatók: [docs/hu](docs/hu/).
 
 ## Installation
 
@@ -456,11 +458,43 @@ The back URL says what happened on the payment page, not whether the money arriv
 
 In a route of your own, `simplepay.payment().handle_ipn(body, signature)` and `handle_back(r, s)` do the same verification.
 
+## Logos
+
+With the `assets` Cargo feature the provider serves SimplePay's logo pack under `/vendor/simplepay`. The images are embedded in the binary, which they make about 5.5 MB larger, so the feature is off by default:
+
+```toml
+[dependencies]
+netipar-simplepay = { git = "https://github.com/NETipar/simplepay-rust", features = ["assets"] }
+```
+
+```html
+<img src="{{ vendor_asset("simplepay", "logos/simplepay_200x50.png") }}" alt="SimplePay" width="200" height="50">
+```
+
+See [Logos and assets](docs/en/logos-and-assets.md) for the list of images.
+
+## Documentation
+
+| Topic | English | Magyar |
+| --- | --- | --- |
+| Configuration | [Configuration](docs/en/configuration.md) | [Konfiguráció](docs/hu/konfiguracio.md) |
+| Starting a payment | [Starting a payment](docs/en/payment-start.md) | [Fizetés indítása](docs/hu/fizetes-inditas.md) |
+| Query, refund, cancel | [Query, refund and cancel](docs/en/query-refund-cancel.md) | [Lekérdezés, visszatérítés és megszakítás](docs/hu/lekerdezes-es-sztorno.md) |
+| Card storage | [Card storage](docs/en/card-storage.md) | [Kártyatárolás](docs/hu/kartya-tarolas.md) |
+| Card data on your page | [Card data on your own page](docs/en/auto-payment.md) | [Kártyaadat a saját oldalon](docs/hu/kartyaadat-sajat-oldalon.md) |
+| Instant payment, Apple Pay | [Instant payment and Apple Pay](docs/en/instant-payment-and-apple-pay.md) | [Azonnali fizetés és Apple Pay](docs/hu/azonnali-fizetes-es-apple-pay.md) |
+| Google Pay | [Google Pay on your own checkout page](docs/en/google-pay.md) | [Google Pay a saját fizetési oldalon](docs/hu/google-pay.md) |
+| Request to Pay | [Request to Pay](docs/en/rtp.md) | [Request to Pay](docs/hu/rtp.md) |
+| IPN webhook | [IPN webhook](docs/en/ipn-webhook.md) | [IPN webhook](docs/hu/ipn-webhook.md) |
+| Back URL | [Back URL](docs/en/back-url.md) | [Visszairányítás](docs/hu/visszairanyitas.md) |
+| Error codes | [Error codes](docs/en/error-codes.md) | [Hibakódok](docs/hu/hibakodok.md) |
+| Logos and assets | [Logos and assets](docs/en/logos-and-assets.md) | [Logók és assetek](docs/hu/logok-es-asetek.md) |
+
 ## Testing
 
 ```sh
-cargo test --locked --all-targets
-cargo test --locked --doc
+cargo test --locked --all-targets --all-features
+cargo test --locked --doc --all-features
 ```
 
 The examples in this README and in the guides under `docs/` run as doctests.

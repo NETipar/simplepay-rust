@@ -13,10 +13,16 @@ keywords = ["laravel", "netipar", "simplepay", "payment", "hungary"]
 categories = ["api-bindings", "web-programming"]
 # Registry publication stays disabled until the first release is authorized.
 publish = false
-include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/Cargo.lock"]
+include = ["/src/", "/tests/", "/build.rs", "/docs/", "/public/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/Cargo.lock"]
 
 [lib]
 name = "netipar_simplepay"
+
+[features]
+default = []
+# Serves SimplePay's logos under `/vendor/simplepay`. The images are embedded in the application's
+# binary, which they make about 5.5 MB larger.
+assets = []
 
 [dependencies]
 # Default features stay off so the package does not force Inertia or MiniJinja on an application.
@@ -30,6 +36,9 @@ serde_json = "1"
 sha2 = "0.11"
 thiserror = "2"
 tracing = "0.1"
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints.rust]
 unsafe_code = "forbid"

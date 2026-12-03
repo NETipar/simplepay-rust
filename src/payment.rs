@@ -141,7 +141,8 @@ impl<'a> PaymentService<'a> {
         })
     }
 
-    /// Finishes a two-step payment: charges all or part of the amount it reserved.
+    /// Finishes a two-step payment: charges all or part of the amount it reserved. An amount of
+    /// zero releases the whole reservation.
     ///
     /// # Errors
     ///
@@ -220,7 +221,9 @@ impl<'a> PaymentService<'a> {
         Ok(serde_json::from_value(response)?)
     }
 
-    /// Cancels a transaction the customer hasn't paid yet. Returns SimplePay's response as it is.
+    /// Cancels a transaction that is still in the `INIT` status: the customer hasn't started to
+    /// pay. SimplePay refuses it once the payment is in progress. Returns SimplePay's response as
+    /// it is.
     ///
     /// # Errors
     ///

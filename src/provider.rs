@@ -14,6 +14,8 @@ use crate::{BackResponder, SimplePay, SimplePayConfig, http};
 /// - `GET /simplepay/back` ([`back`](crate::back)), in the `web` group, where SimplePay sends the
 ///   customer back. An application decides what the customer sees there with a
 ///   [`BackResponder`].
+///
+/// With the `assets` feature, it also serves SimplePay's logos under `/vendor/simplepay`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SimplePayServiceProvider;
 
@@ -34,5 +36,8 @@ impl ServiceProvider for SimplePayServiceProvider {
             .web(|route| {
                 route.get("/simplepay/back", http::back);
             });
+
+        #[cfg(feature = "assets")]
+        app.routing().assets("simplepay", laravel::embed!("public"));
     }
 }
