@@ -16,6 +16,31 @@ pub enum Error {
     #[error("SimplePay merchant not configured: {0}")]
     UnknownMerchant(String),
 
+    /// The request got no answer: SimplePay couldn't be reached, or it didn't answer in time.
+    #[error("SimplePay request failed: {0}")]
+    Transport(#[source] laravel::http::client::Error),
+
+    /// SimplePay answered with an HTTP error status.
+    #[error("SimplePay API error: HTTP {status} - {body}")]
+    Http {
+        /// The HTTP status code.
+        status: u16,
+        /// The response body, as text.
+        body: String,
+    },
+
+    /// The `Signature` header of a response doesn't match its body.
+    #[error("SimplePay response signature verification failed")]
+    InvalidSignature,
+
+    /// A request couldn't be written as JSON, or a response isn't the JSON the package expects.
+    #[error("invalid SimplePay JSON: {0}")]
+    Json(#[from] serde_json::Error),
+
+    /// A query found no transaction.
+    #[error("No transactions found in query response")]
+    TransactionNotFound,
+
     /// SimplePay answered with error codes.
     #[error(transparent)]
     Api(#[from] ApiError),

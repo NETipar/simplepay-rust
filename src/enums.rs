@@ -155,7 +155,7 @@ closed_enum! {
 open_enum! {
     /// The state of a transaction.
     pub enum PaymentStatus {
-        /// The transaction was created; the customer hasn't reached the payment page yet.
+        /// The transaction was created in SimplePay's system.
         Init => "INIT",
         /// The payment succeeded and the amount is charged.
         Finished => "FINISHED",
@@ -164,11 +164,11 @@ open_enum! {
         Authorized => "AUTHORIZED",
         /// The authorization failed.
         NotAuthorized => "NOTAUTHORIZED",
-        /// The customer is on the payment page.
+        /// The payment is in progress: the customer pressed the pay button.
         InPayment => "INPAYMENT",
         /// The customer cancelled the payment.
         Cancelled => "CANCELLED",
-        /// The transaction timed out before the customer paid.
+        /// The transaction timed out before the customer started to pay.
         Timeout => "TIMEOUT",
         /// The transaction is under fraud review.
         InFraud => "INFRAUD",
