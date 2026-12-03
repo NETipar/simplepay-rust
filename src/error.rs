@@ -1,0 +1,78 @@
+use std::fmt;
+
+use serde_json::Value;
+
+use crate::{Currency, ErrorCode};
+
+/// What can go wrong when the package talks to SimplePay.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// No merchant account is configured for the currency.
+    #[error("SimplePay merchant not configured for currency: {0}")]
+    MerchantNotConfigured(Currency),
+
+    /// No configured merchant account has this identifier.
+    #[error("SimplePay merchant not configured: {0}")]
+    UnknownMerchant(String),
+
+    /// SimplePay answered with error codes.
+    #[error(transparent)]
+    Api(#[from] ApiError),
+}
+
+/// A SimplePay response that carries error codes.
+///
+/// The message lists every code with its description, such as
+/// `[5083] Token times szükséges; [5044] Recurring nincs engedélyezve`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiError {
+    codes: Vec<ErrorCode>,
+    body: Value,
+}
+
+impl ApiError {
+    /// An error with the response's codes and its whole body.
+    #[must_use]
+    pub fn new(codes: impl IntoIterator<Item = impl Into<ErrorCode>>, body: Value) -> Self {
+        Self {
+            codes: codes.into_iter().map(Into::into).collect(),
+            body,
+        }
+    }
+
+    /// The codes, in the order SimplePay sent them.
+    #[must_use]
+    pub fn codes(&self) -> &[ErrorCode] {
+        &self.codes
+    }
+
+    /// Whether the response carries the code.
+    #[must_use]
+    pub fn has(&self, code: impl Into<ErrorCode>) -> bool {
+        self.codes.contains(&code.into())
+    }
+
+    /// The whole response body. A response with error codes can still hold data you need, such
+    /// as the `redirectUrl` of a 3DS challenge ([`ErrorCode::THREE_DS_CHALLENGE_REDIRECT`]).
+    #[must_use]
+    pub fn body(&self) -> &Value {
+        &self.body
+    }
+}
+
+impl fmt::Display for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, code) in self.codes.iter().enumerate() {
+            if index > 0 {
+                f.write_str("; ")?;
+            }
+
+            write!(f, "{code}")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl std::error::Error for ApiError {}

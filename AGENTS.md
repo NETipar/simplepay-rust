@@ -4,7 +4,7 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 
 ## Package Conventions
 
-- Use the framework's native package APIs (`ServiceProvider`, `Registrar`, derived `Section` config) before adding abstractions. The package does not depend on third-party package helpers.
+- Use the framework's native package APIs (`ServiceProvider`, `Registrar`, typed config sections) before adding abstractions. The package does not depend on third-party package helpers.
 - Keep `laravel-rust` default features disabled, so the package never forces Inertia or MiniJinja on an application. Put test-only framework features under `[dev-dependencies]`.
 - Require `laravel-rust` with a caret version, never an exact pin: an exact pin conflicts with the version an application chose.
 - Keep the crate name (`netipar-simplepay`), the import name (`netipar_simplepay`), Cargo metadata, documentation, and examples aligned.
@@ -29,10 +29,14 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 
 ## Architecture
 
-- `src/provider.rs`: `SimplePayServiceProvider` discovers the package's config sections and registers the `SimplePay` singleton.
-- `src/config.rs`: `SimplePayConfig`, a derived `Section` read from the environment; an application overrides fields in `with_config`.
+- `src/provider.rs`: `SimplePayServiceProvider` sets the package's config section from the environment and registers the `SimplePay` singleton.
+- `src/config.rs`: `SimplePayConfig` is built by `from_env` with `Env::get`, which records an invalid value so the application refuses to start. Merchant accounts are keyed by `Currency` (`merchant`, `merchant_by_id`); `Merchant` hides its secret key in `Debug`. An application overrides fields in `with_config`.
+- `src/signature.rs`: `signature::sign` and `signature::verify` (HMAC-SHA384, base64, over raw bytes; the key is trimmed, as in the PHP package).
+- `src/enums.rs`: values the package sends are closed enums (`Currency`, `PaymentMethod`, `TransactionType`), where an unknown value is a read error. Values SimplePay sends are open enums (`PaymentStatus`, `BackEvent`) with an `Unknown(String)` variant, so a new value never breaks reading a response or a notification.
+- `src/error_code.rs`: `ErrorCode` wraps any number; the `known_codes!` rows define the constants and the Hungarian descriptions, mirroring the PHP package's `ErrorCode` enum. Add a new code to both packages.
+- `src/error.rs`: `Error` (non-exhaustive) and `ApiError`, which keeps the codes and the whole response body.
 - `src/simplepay.rs`: `SimplePay`, the client handlers receive as `Inject<SimplePay>`.
-- `tests/provider.rs`: a host application built with `for_testing`, exercising the provider through a routed request.
+- `tests/`: one file per area, through the public API. `tests/provider.rs` builds a host application with `for_testing`; the expected signatures and messages come from the PHP package.
 
 ## Release
 

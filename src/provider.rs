@@ -13,7 +13,7 @@ pub struct SimplePayServiceProvider;
 
 impl ServiceProvider for SimplePayServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
+        config.set(SimplePayConfig::from_env(env));
     }
 
     fn register(&self, app: &mut Registrar) {
