@@ -2,18 +2,18 @@
 
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
-> [!WARNING]
-> The port is under development. The crate is not on crates.io yet, and it has not run against SimplePay's sandbox. It covers the API calls, the IPN and back routes, the events and the logo assets of the PHP package.
+> [!NOTE]
+> The crate covers the API calls, the IPN and back routes, the events and the logo assets of the PHP package. The calls that need no paying customer are checked against SimplePay's sandbox. The flows that need a completed payment, such as refunding or capturing a card payment, paying with a stored card, and receiving the IPN, follow SimplePay's documentation and its official SDK, and have not run against the sandbox yet.
 
 The guides are in English and in Hungarian: see [Documentation](#documentation). Magyar útmutatók: [docs/hu](docs/hu/).
 
 ## Installation
 
-Requires Rust 1.99+ and `laravel-rust` 0.1.5+. Until the first release, add the crate as a Git dependency:
+Requires Rust 1.99+ and `laravel-rust` 0.1.5+. Add the crate to your application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-netipar-simplepay = { git = "https://github.com/NETipar/simplepay-rust" }
+netipar-simplepay = "0.1"
 ```
 
 Then register the service provider in your application's `src/app.rs`:
@@ -464,7 +464,7 @@ With the `assets` Cargo feature the provider serves SimplePay's logo pack under 
 
 ```toml
 [dependencies]
-netipar-simplepay = { git = "https://github.com/NETipar/simplepay-rust", features = ["assets"] }
+netipar-simplepay = { version = "0.1", features = ["assets"] }
 ```
 
 ```html

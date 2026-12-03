@@ -11,8 +11,6 @@ documentation = "https://docs.rs/netipar-simplepay"
 readme = "README.md"
 keywords = ["laravel", "netipar", "simplepay", "payment", "hungary"]
 categories = ["api-bindings", "web-programming"]
-# Registry publication stays disabled until the first release is authorized.
-publish = false
 include = ["/src/", "/tests/", "/build.rs", "/docs/", "/public/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/Cargo.lock"]
 
 [lib]
