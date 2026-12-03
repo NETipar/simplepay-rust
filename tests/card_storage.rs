@@ -115,7 +115,8 @@ async fn a_one_click_payment_sends_its_other_optional_fields(app: Application) {
                     "1111",
                     "Main Street 1",
                 ))
-                .items([Item::new("Product", 1500)]),
+                .items([Item::new("Product", 1500)])
+                .legacy_recurring(true),
         )
         .await
         .unwrap();
@@ -143,6 +144,7 @@ async fn a_one_click_payment_sends_its_other_optional_fields(app: Application) {
             },
             "url": "https://example.com/back",
             "items": [{"title": "Product", "amount": 1, "price": 1500.0}],
+            "legacyRecurring": true,
             "sdkVersion": SDK_VERSION,
         })
     );

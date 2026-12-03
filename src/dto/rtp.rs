@@ -27,6 +27,8 @@ pub struct RtpStartRequest {
     #[serde(serialize_with = "rust_decimal::serde::float::serialize")]
     total: Decimal,
     order_ref: String,
+    // Left out when empty: `may_select_email` lets the customer give it on the payment page.
+    #[serde(skip_serializing_if = "String::is_empty")]
     customer_email: String,
     url: String,
     customer: String,
@@ -39,11 +41,29 @@ pub struct RtpStartRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     invoice: Option<Address>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     items: Option<Vec<Item>>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    shipping_cost: Option<Decimal>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    discount: Option<Decimal>,
     #[serde(skip_serializing_if = "Option::is_none")]
     additional_info: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     urls: Option<RedirectUrls>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_email: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_invoice: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_delivery: Option<Vec<String>>,
 }
 
 impl RtpStartRequest {
@@ -72,9 +92,15 @@ impl RtpStartRequest {
             deadline: None,
             timeout: None,
             invoice: None,
+            delivery: None,
             items: None,
+            shipping_cost: None,
+            discount: None,
             additional_info: None,
             urls: None,
+            may_select_email: None,
+            may_select_invoice: None,
+            may_select_delivery: None,
         }
     }
 
@@ -82,6 +108,17 @@ impl RtpStartRequest {
     #[must_use]
     pub fn items(mut self, items: impl IntoIterator<Item = Item>) -> Self {
         self.items = Some(items.into_iter().collect());
+        self
+    }
+
+    /// Lets the customer give a delivery address on the payment page, when you don't know it.
+    /// List the two-letter codes of every country you deliver to; the customer chooses from them.
+    #[must_use]
+    pub fn may_select_delivery(
+        mut self,
+        countries: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.may_select_delivery = Some(countries.into_iter().map(Into::into).collect());
         self
     }
 
@@ -97,11 +134,22 @@ impl RtpStartRequest {
         timeout: Duration,
         /// The billing address.
         invoice: Address,
+        /// The delivery address.
+        delivery: Address,
+        /// The shipping cost, which SimplePay adds to the amount to pay.
+        shipping_cost: Decimal,
+        /// The discount, which SimplePay takes off the amount to pay.
+        discount: Decimal,
         /// The announcement shown with the bank transfer.
         additional_info: String,
         /// A URL for each outcome, including `pending`. SimplePay ignores the single `url` when
         /// they are set.
         urls: RedirectUrls,
+        /// Lets the customer give their email address on the payment page, when you don't know
+        /// it. Start the request with an empty email address then.
+        may_select_email: bool,
+        /// Lets the customer give their billing data on the payment page, when you don't know it.
+        may_select_invoice: bool,
     }
 }
 
@@ -128,6 +176,22 @@ pub struct RtpPayment {
     additional_info: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     customer_bank_account: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    items: Option<Vec<Item>>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    shipping_cost: Option<Decimal>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    discount: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<Address>,
 }
 
 impl RtpPayment {
@@ -148,7 +212,19 @@ impl RtpPayment {
             deadline: None,
             additional_info: None,
             customer_bank_account: None,
+            items: None,
+            shipping_cost: None,
+            discount: None,
+            invoice: None,
+            delivery: None,
         }
+    }
+
+    /// The lines of the order.
+    #[must_use]
+    pub fn items(mut self, items: impl IntoIterator<Item = Item>) -> Self {
+        self.items = Some(items.into_iter().collect());
+        self
     }
 
     default_setters! {
@@ -164,6 +240,14 @@ impl RtpPayment {
         additional_info: String,
         /// The customer's bank account number, when you know it.
         customer_bank_account: String,
+        /// The shipping cost, which SimplePay adds to the amount to pay.
+        shipping_cost: Decimal,
+        /// The discount, which SimplePay takes off the amount to pay.
+        discount: Decimal,
+        /// The billing address.
+        invoice: Address,
+        /// The delivery address.
+        delivery: Address,
     }
 }
 
@@ -224,7 +308,10 @@ impl RtpDoRequest {
 #[serde(rename_all = "camelCase")]
 pub struct RtpRefundRequest {
     pub(crate) currency: Currency,
-    transaction_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transaction_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    order_ref: Option<String>,
     #[serde(
         rename = "refundTotal",
         serialize_with = "rust_decimal::serde::float::serialize"
@@ -238,7 +325,7 @@ pub struct RtpRefundRequest {
 }
 
 impl RtpRefundRequest {
-    /// Refunds `amount` of the transaction.
+    /// Refunds `amount` of the transaction with the given SimplePay identifier.
     #[must_use]
     pub fn new(
         currency: Currency,
@@ -247,7 +334,25 @@ impl RtpRefundRequest {
     ) -> Self {
         Self {
             currency,
-            transaction_id: transaction_id.into(),
+            transaction_id: Some(transaction_id.into()),
+            order_ref: None,
+            amount: amount.into(),
+            original_total: None,
+        }
+    }
+
+    /// Refunds `amount` of the transaction with the given order reference of yours, as the
+    /// official SDK sample offers instead of the identifier.
+    #[must_use]
+    pub fn for_order(
+        currency: Currency,
+        order_ref: impl Into<String>,
+        amount: impl Into<Decimal>,
+    ) -> Self {
+        Self {
+            currency,
+            transaction_id: None,
+            order_ref: Some(order_ref.into()),
             amount: amount.into(),
             original_total: None,
         }
@@ -259,13 +364,122 @@ impl RtpRefundRequest {
     }
 }
 
-/// What a Request to Pay query looks for.
+/// Names a payment request, or a batch of them, for
+/// [`RtpService::reverse`](crate::RtpService::reverse).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RtpQuery {
+pub enum RtpRef {
     /// The transaction with this SimplePay identifier.
     Transaction(String),
     /// The transaction with this order reference of yours.
     OrderRef(String),
     /// Every transaction of the batch with this package reference.
     Package(String),
+}
+
+/// What a Request to Pay query looks for, with [`RtpService::query`](crate::RtpService::query).
+///
+/// ```
+/// use netipar_simplepay::RtpQuery;
+///
+/// // One transaction, with its details and its refunds.
+/// let query = RtpQuery::transaction("168867693").detailed(true).refunds(true);
+///
+/// // Every payment request sent to a customer in a period.
+/// let query = RtpQuery::customer_email("customer@example.com")
+///     .from("2026-12-01T00:00:00+01:00")
+///     .until("2026-12-31T23:59:59+01:00");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RtpQuery {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    transaction_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    order_refs: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    package_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    customer_email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    customer_bank_account: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    until: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detailed: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refunds: Option<bool>,
+}
+
+impl RtpQuery {
+    fn empty() -> Self {
+        Self {
+            transaction_ids: Vec::new(),
+            order_refs: Vec::new(),
+            package_ref: None,
+            customer_email: None,
+            customer_bank_account: None,
+            from: None,
+            until: None,
+            detailed: None,
+            refunds: None,
+        }
+    }
+
+    /// The transaction with this SimplePay identifier.
+    #[must_use]
+    pub fn transaction(transaction_id: impl Into<String>) -> Self {
+        Self {
+            transaction_ids: vec![transaction_id.into()],
+            ..Self::empty()
+        }
+    }
+
+    /// The transaction with this order reference of yours.
+    #[must_use]
+    pub fn order_ref(order_ref: impl Into<String>) -> Self {
+        Self {
+            order_refs: vec![order_ref.into()],
+            ..Self::empty()
+        }
+    }
+
+    /// Every transaction of the batch with this package reference.
+    #[must_use]
+    pub fn package(package_ref: impl Into<String>) -> Self {
+        Self {
+            package_ref: Some(package_ref.into()),
+            ..Self::empty()
+        }
+    }
+
+    /// The transactions of the customer with this email address.
+    #[must_use]
+    pub fn customer_email(email: impl Into<String>) -> Self {
+        Self {
+            customer_email: Some(email.into()),
+            ..Self::empty()
+        }
+    }
+
+    /// The transactions of the customer with this bank account number.
+    #[must_use]
+    pub fn customer_bank_account(account: impl Into<String>) -> Self {
+        Self {
+            customer_bank_account: Some(account.into()),
+            ..Self::empty()
+        }
+    }
+
+    setters! {
+        /// Only transactions from this ISO 8601 moment on.
+        from: String,
+        /// Only transactions until this ISO 8601 moment.
+        until: String,
+        /// Whether the response carries the details of each transaction.
+        detailed: bool,
+        /// Whether the response carries the refunds started on each transaction.
+        refunds: bool,
+    }
 }

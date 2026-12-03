@@ -6,8 +6,8 @@ use std::time::Duration;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use netipar_simplepay::{
-    Address, Currency, Item, RedirectUrls, RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest,
-    RtpStartRequest, SimplePay,
+    Address, Currency, Item, RedirectUrls, RtpDoRequest, RtpPayment, RtpQuery, RtpRef,
+    RtpRefundRequest, RtpStartRequest, SimplePay,
 };
 
 mod common;
@@ -280,15 +280,19 @@ async fn a_query_names_what_it_looks_for_without_the_currency(app: Application) 
     let simplepay = app.resolve::<SimplePay>().await;
     let rtp = simplepay.rtp();
 
-    rtp.query(Currency::Huf, RtpQuery::Transaction("168867693".to_owned()))
-        .await
-        .unwrap();
-    rtp.query(Currency::Huf, RtpQuery::OrderRef("RTP-1".to_owned()))
-        .await
-        .unwrap();
-    rtp.query(Currency::Huf, RtpQuery::Package("PKG-1".to_owned()))
-        .await
-        .unwrap();
+    for query in [
+        RtpQuery::transaction("168867693"),
+        RtpQuery::order_ref("RTP-1"),
+        RtpQuery::package("PKG-1"),
+        RtpQuery::customer_email("test@example.com")
+            .from("2026-12-01T00:00:00+01:00")
+            .until("2026-12-31T23:59:59+01:00"),
+        RtpQuery::customer_bank_account("002000041111111111111111")
+            .detailed(true)
+            .refunds(true),
+    ] {
+        rtp.query(Currency::Huf, &query).await.unwrap();
+    }
 
     let bodies: Vec<_> = sent_all(&http).into_iter().map(|(_, body)| body).collect();
 
@@ -298,6 +302,20 @@ async fn a_query_names_what_it_looks_for_without_the_currency(app: Application) 
             json!({"merchant": "TEST_HUF_MERCHANT", "transactionIds": ["168867693"], "sdkVersion": SDK_VERSION}),
             json!({"merchant": "TEST_HUF_MERCHANT", "orderRefs": ["RTP-1"], "sdkVersion": SDK_VERSION}),
             json!({"merchant": "TEST_HUF_MERCHANT", "packageRef": "PKG-1", "sdkVersion": SDK_VERSION}),
+            json!({
+                "merchant": "TEST_HUF_MERCHANT",
+                "customerEmail": "test@example.com",
+                "from": "2026-12-01T00:00:00+01:00",
+                "until": "2026-12-31T23:59:59+01:00",
+                "sdkVersion": SDK_VERSION,
+            }),
+            json!({
+                "merchant": "TEST_HUF_MERCHANT",
+                "customerBankAccount": "002000041111111111111111",
+                "detailed": true,
+                "refunds": true,
+                "sdkVersion": SDK_VERSION,
+            }),
         ]
     );
 }
@@ -329,16 +347,44 @@ async fn a_refund_sends_the_official_refund_fields(app: Application) {
 }
 
 #[laravel::test(app = create)]
-async fn a_reverse_names_the_transaction_and_the_currency(app: Application) {
+async fn a_reverse_names_the_payment_and_the_currency(app: Application) {
     let http = client::fake().with(
         "sandbox.simplepay.hu/payment/rtp/reverse",
         accepted(EUR_KEY),
     );
 
     let simplepay = app.resolve::<SimplePay>().await;
+    let rtp = simplepay.rtp();
+
+    for payment in [
+        RtpRef::Transaction("102264204".to_owned()),
+        RtpRef::OrderRef("RTP-1".to_owned()),
+        RtpRef::Package("PKG-1".to_owned()),
+    ] {
+        rtp.reverse(Currency::Eur, payment).await.unwrap();
+    }
+
+    let bodies: Vec<_> = sent_all(&http).into_iter().map(|(_, body)| body).collect();
+    let eur = |key: &str, value: &str| json!({"merchant": "TEST_EUR_MERCHANT", "currency": "EUR", key: value, "sdkVersion": SDK_VERSION});
+
+    assert_eq!(
+        bodies,
+        [
+            eur("transactionId", "102264204"),
+            eur("orderRef", "RTP-1"),
+            eur("packageRef", "PKG-1"),
+        ]
+    );
+}
+
+#[laravel::test(app = create)]
+async fn a_refund_can_name_the_order_instead_of_the_transaction(app: Application) {
+    let http = client::fake().with("*/rtp/refund", accepted(HUF_KEY));
+
+    let simplepay = app.resolve::<SimplePay>().await;
     simplepay
         .rtp()
-        .reverse(Currency::Eur, "102264204")
+        .refund(&RtpRefundRequest::for_order(Currency::Huf, "RTP-1", 15))
         .await
         .unwrap();
 
@@ -347,10 +393,117 @@ async fn a_reverse_names_the_transaction_and_the_currency(app: Application) {
     assert_eq!(
         body,
         json!({
-            "merchant": "TEST_EUR_MERCHANT",
-            "currency": "EUR",
-            "transactionId": "102264204",
+            "merchant": "TEST_HUF_MERCHANT",
+            "currency": "HUF",
+            "orderRef": "RTP-1",
+            "refundTotal": 15.0,
             "sdkVersion": SDK_VERSION,
         })
+    );
+}
+
+#[laravel::test(app = create)]
+async fn a_start_and_a_batch_send_the_optional_fields_of_the_official_samples(app: Application) {
+    let http = client::fake()
+        .with("*/rtp/start", accepted(HUF_KEY))
+        .with("*/rtp/do", accepted(HUF_KEY));
+
+    let simplepay = app.resolve::<SimplePay>().await;
+    let rtp = simplepay.rtp();
+    let delivery = || Address::new("Customer Name", "hu", "Debrecen", "4024", "Side Street 2");
+
+    rtp.start(
+        &RtpStartRequest::new(
+            Currency::Huf,
+            5000,
+            "RTP-1",
+            "",
+            "https://example.com/back",
+            "Customer Name",
+        )
+        .deadline("2026-12-31T12:00:00+01:00")
+        .shipping_cost(20)
+        .discount(10)
+        .delivery(delivery())
+        .may_select_email(true)
+        .may_select_invoice(true)
+        .may_select_delivery(["HU", "DE"]),
+    )
+    .await
+    .unwrap();
+
+    rtp.do_payments(
+        &RtpDoRequest::new(
+            Currency::Huf,
+            [RtpPayment::new("RTP-2", 510, "b@example.com", "Customer B")
+                .deadline("2026-12-31T12:00:00+01:00")
+                .items([Item::new("Product", 100).quantity(5).tax(27)])
+                .shipping_cost(50)
+                .discount(40)
+                .invoice(Address::new(
+                    "Customer B",
+                    "hu",
+                    "Budapest",
+                    "1111",
+                    "Main Street 1",
+                ))
+                .delivery(delivery())],
+        )
+        .package_ref("PKG-2"),
+    )
+    .await
+    .unwrap();
+
+    let bodies: Vec<_> = sent_all(&http).into_iter().map(|(_, body)| body).collect();
+    let delivery = json!({
+        "name": "Customer Name",
+        "country": "hu",
+        "city": "Debrecen",
+        "zip": "4024",
+        "address": "Side Street 2",
+    });
+
+    assert_eq!(
+        bodies[0],
+        json!({
+            "merchant": "TEST_HUF_MERCHANT",
+            "orderRef": "RTP-1",
+            "currency": "HUF",
+            "total": 5000.0,
+            "customer": "Customer Name",
+            "url": "https://example.com/back",
+            "language": "HU",
+            "deadline": "2026-12-31T12:00:00+01:00",
+            "shippingCost": 20.0,
+            "discount": 10.0,
+            "delivery": delivery,
+            "maySelectEmail": true,
+            "maySelectInvoice": true,
+            "maySelectDelivery": ["HU", "DE"],
+            "sdkVersion": SDK_VERSION,
+        })
+    );
+    assert_eq!(
+        bodies[1]["transactions"],
+        json!([{
+            "orderRef": "RTP-2",
+            "total": 510.0,
+            "currency": "HUF",
+            "customerEmail": "b@example.com",
+            "customer": "Customer B",
+            "deadline": "2026-12-31T12:00:00+01:00",
+            "language": "HU",
+            "items": [{"title": "Product", "amount": 5, "price": 100.0, "tax": 27.0}],
+            "shippingCost": 50.0,
+            "discount": 40.0,
+            "invoice": {
+                "name": "Customer B",
+                "country": "hu",
+                "city": "Budapest",
+                "zip": "1111",
+                "address": "Main Street 1",
+            },
+            "delivery": delivery,
+        }])
     );
 }

@@ -15,6 +15,7 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 
 - The PHP package is the reference for behavior and for the wire format. Request bodies carry the field names of the official SimplePay SDK samples; when porting a request, take the expected body from the PHP package's `tests/Unit/RequestPayloadTest.php`.
 - Keep the `SIMPLEPAY_*` environment variable names of the PHP package, so an existing `.env` keeps working.
+- The official SimplePay SDK samples and documentation are the reference for fields the PHP package doesn't have. The port sends those too: `maySelectEmail`, `maySelectInvoice`, `maySelectDelivery`, `mobilApp`, `onlyCardReg`, `legacyCardRegister` and `legacyRecurring` on a start; `legacyRecurring` on a OneClick payment; `3DSecExternal`, `shippingCost`, `discount` and `pocket` on an auto payment; the optional fields and query filters of Request to Pay.
 - SimplePay signs the exact bytes of a body (HMAC-SHA384, base64). Serialize a body once, sign those bytes, and send the same bytes; verify signatures over the raw bytes received.
 - Do not port the PHP package's deprecated constructor parameters.
 
