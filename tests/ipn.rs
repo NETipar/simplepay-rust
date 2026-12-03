@@ -161,6 +161,53 @@ async fn an_ipn_without_a_currency_is_verified_by_its_merchant(app: Application)
 }
 
 #[laravel::test(app = create)]
+async fn the_ipn_of_a_card_registration_carries_the_card(app: Application) {
+    let events = event::fake();
+
+    // The shape of the IPN in SimplePay's card storage documentation.
+    post_ipn(
+        &app,
+        &json!({
+            "cardMask": "xxxx-xxxx-xxxx-4193",
+            "salt": "ywj9Sn8KLKUct08EApxxQfKWgCSlZZxm",
+            "orderRef": "101010515606836609132",
+            "method": "CARD",
+            "merchant": "TEST_HUF_MERCHANT",
+            "finishDate": "2019-06-16T13:15:05+02:00",
+            "expiry": "2021-10-31T00:00:00+02:00",
+            "paymentDate": "2019-06-16T13:14:21+02:00",
+            "transactionId": 99_204_917,
+            "status": "FINISHED",
+        }),
+    )
+    .await
+    .assert_ok();
+
+    events.assert_dispatched_where::<PaymentSucceeded>(|event| {
+        event.ipn.transaction_id == 99_204_917
+            && event.ipn.card_mask.as_deref() == Some("xxxx-xxxx-xxxx-4193")
+            && event.ipn.expiry.as_deref() == Some("2021-10-31T00:00:00+02:00")
+            && event.ipn.payment_date.as_deref() == Some("2019-06-16T13:14:21+02:00")
+            && event.ipn.finish_date.as_deref() == Some("2019-06-16T13:15:05+02:00")
+            && event.ipn.method.as_deref() == Some("CARD")
+    });
+}
+
+#[laravel::test(app = create)]
+async fn an_ipn_is_verified_with_the_key_of_the_merchant_it_names(app: Application) {
+    // The merchant decides, as in the official SDK, even when the IPN names another currency.
+    let payload = json!({
+        "orderRef": "ORD-004",
+        "transactionId": 4,
+        "status": "FINISHED",
+        "currency": "EUR",
+        "merchant": "TEST_HUF_MERCHANT",
+    });
+
+    post_ipn(&app, &payload).await.assert_ok();
+}
+
+#[laravel::test(app = create)]
 async fn an_ipn_that_does_not_verify_is_refused_and_dispatches_nothing(app: Application) {
     let events = event::fake();
     let body = payload("FINISHED").to_string();

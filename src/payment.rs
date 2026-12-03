@@ -275,8 +275,9 @@ impl<'a> PaymentService<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an [`Error`] when the body isn't the JSON SimplePay sends, when it names neither a
-    /// currency nor a merchant that is configured, or when `signature` isn't its signature.
+    /// Returns an [`Error`] when the body isn't the JSON SimplePay sends, when it names no
+    /// configured merchant (or, without a merchant, no configured currency), or when `signature`
+    /// isn't its signature.
     pub fn handle_ipn(&self, body: &[u8], signature: &str) -> Result<IpnMessage, Error> {
         self.verified_ipn(body, signature)
             .map(|(message, _)| message)
@@ -291,10 +292,11 @@ impl<'a> PaymentService<'a> {
         let config = self.simplepay.config();
         let data: Value = serde_json::from_slice(body)?;
 
-        let merchant = if !data["currency"].is_null() {
-            config.merchant(serde_json::from_value(data["currency"].clone())?)?
-        } else if let Some(merchant) = data["merchant"].as_str() {
+        // The official SDK picks the key by the merchant the IPN names; an IPN names no currency.
+        let merchant = if let Some(merchant) = data["merchant"].as_str() {
             config.merchant_by_id(merchant)?
+        } else if !data["currency"].is_null() {
+            config.merchant(serde_json::from_value(data["currency"].clone())?)?
         } else {
             return Err(Error::Malformed(
                 "IPN body must contain currency or merchant",

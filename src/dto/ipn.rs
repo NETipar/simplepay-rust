@@ -28,6 +28,10 @@ pub struct IpnMessage {
     #[serde(default)]
     pub total: Option<Decimal>,
 
+    /// When the customer paid.
+    #[serde(default)]
+    pub payment_date: Option<String>,
+
     /// When the transaction finished.
     #[serde(default)]
     pub finish_date: Option<String>,
@@ -36,9 +40,15 @@ pub struct IpnMessage {
     #[serde(default, alias = "paymentMethod")]
     pub method: Option<String>,
 
-    /// The masked number of the card.
+    /// The masked number of the card, with its last four digits readable. SimplePay sends it
+    /// when the payment registered the card.
     #[serde(default)]
     pub card_mask: Option<String>,
+
+    /// When the registered card expires. SimplePay sends it when the payment registered the
+    /// card.
+    #[serde(default)]
+    pub expiry: Option<String>,
 
     /// The merchant account the transaction belongs to.
     #[serde(default)]
