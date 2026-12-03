@@ -507,3 +507,20 @@ async fn a_start_and_a_batch_send_the_optional_fields_of_the_official_samples(ap
         }])
     );
 }
+
+#[test]
+fn debug_output_hides_the_bank_account_number() {
+    let payment = format!(
+        "{:?}",
+        RtpPayment::new("RTP-1", 1000, "a@example.com", "Customer A")
+            .customer_bank_account("002000041111111111111111")
+    );
+    let query = format!(
+        "{:?}",
+        RtpQuery::customer_bank_account("002000041111111111111111")
+    );
+
+    assert!(payment.contains("RTP-1"), "{payment}");
+    assert!(!payment.contains("002000041111111111111111"), "{payment}");
+    assert!(!query.contains("002000041111111111111111"), "{query}");
+}

@@ -3,6 +3,7 @@ use std::time::Duration;
 use rust_decimal::Decimal;
 use serde::Serialize;
 
+use super::secret::Secret;
 use crate::{Address, Currency, Item, RedirectUrls};
 
 /// A Request to Pay to start with [`RtpService::start`](crate::RtpService::start).
@@ -175,7 +176,7 @@ pub struct RtpPayment {
     #[serde(skip_serializing_if = "Option::is_none")]
     additional_info: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    customer_bank_account: Option<String>,
+    customer_bank_account: Option<Secret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     items: Option<Vec<Item>>,
     #[serde(
@@ -227,6 +228,13 @@ impl RtpPayment {
         self
     }
 
+    /// The customer's bank account number, when you know it.
+    #[must_use]
+    pub fn customer_bank_account(mut self, account: impl Into<String>) -> Self {
+        self.customer_bank_account = Some(Secret::new(account));
+        self
+    }
+
     default_setters! {
         /// The two-letter code of the customer's language.
         language: String,
@@ -238,8 +246,6 @@ impl RtpPayment {
         deadline: String,
         /// The announcement shown with the bank transfer.
         additional_info: String,
-        /// The customer's bank account number, when you know it.
-        customer_bank_account: String,
         /// The shipping cost, which SimplePay adds to the amount to pay.
         shipping_cost: Decimal,
         /// The discount, which SimplePay takes off the amount to pay.
@@ -401,7 +407,7 @@ pub struct RtpQuery {
     #[serde(skip_serializing_if = "Option::is_none")]
     customer_email: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    customer_bank_account: Option<String>,
+    customer_bank_account: Option<Secret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -467,7 +473,7 @@ impl RtpQuery {
     #[must_use]
     pub fn customer_bank_account(account: impl Into<String>) -> Self {
         Self {
-            customer_bank_account: Some(account.into()),
+            customer_bank_account: Some(Secret::new(account)),
             ..Self::empty()
         }
     }
