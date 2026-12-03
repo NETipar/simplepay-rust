@@ -12,7 +12,7 @@ pub(crate) const SDK_VERSION: &str = "SimplePay_Rust_SDK_2.1_Laravel";
 const LOG_TARGET: &str = "netipar_simplepay";
 
 /// Body fields whose values never reach the log.
-const MASKED_KEYS: [&str; 8] = [
+const MASKED_KEYS: [&str; 10] = [
     "number",
     "expiry",
     "cvc",
@@ -21,6 +21,8 @@ const MASKED_KEYS: [&str; 8] = [
     "tokens",
     "googlePayToken",
     "applePayToken",
+    "xid",
+    "cavv",
 ];
 
 #[derive(Debug, Clone)]
@@ -159,6 +161,7 @@ mod tests {
             "token": "SPT-1",
             "tokens": ["SPT-1", "SPT-2"],
             "cardData": {"number": "4908366099900425", "expiry": "0130", "cvc": "123", "holder": "Test Holder"},
+            "3DSecExternal": {"xid": "01234567980123456789", "eci": "01", "cavv": "ABCDEF"},
             "items": [{"title": "Product", "applePayToken": "apple", "googlePayToken": "google"}],
         });
 
@@ -170,6 +173,7 @@ mod tests {
                 "token": "[masked]",
                 "tokens": "[masked]",
                 "cardData": {"number": "[masked]", "expiry": "[masked]", "cvc": "[masked]", "holder": "Test Holder"},
+                "3DSecExternal": {"xid": "[masked]", "eci": "01", "cavv": "[masked]"},
                 "items": [{"title": "Product", "applePayToken": "[masked]", "googlePayToken": "[masked]"}],
             })
         );

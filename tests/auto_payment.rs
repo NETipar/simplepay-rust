@@ -170,9 +170,18 @@ async fn the_live_system_has_its_own_card_data_host() {
 
 #[test]
 fn debug_output_hides_the_card_data() {
-    let debug = format!("{:?}", request());
+    let debug = format!(
+        "{:?}",
+        request().three_ds_external(ThreeDsExternal::new(
+            "the-3ds-identifier",
+            "01",
+            "the-3ds-cryptogram"
+        ))
+    );
 
     assert!(debug.contains("Test Holder"), "{debug}");
+    assert!(!debug.contains("the-3ds-identifier"), "{debug}");
+    assert!(!debug.contains("the-3ds-cryptogram"), "{debug}");
     assert!(!debug.contains("4908366099900425"), "{debug}");
     assert!(!debug.contains("0130"), "{debug}");
     assert!(!debug.contains("123"), "{debug}");

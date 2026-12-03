@@ -45,18 +45,20 @@ impl CardData {
 }
 
 /// The result of a 3D Secure check your own system ran before the payment (with its own MPI),
-/// sent as `3DSecExternal`.
+/// sent as `3DSecExternal`. Its `Debug` output hides the identifier and the cryptogram.
 ///
 /// ```
 /// use netipar_simplepay::ThreeDsExternal;
 ///
 /// let result = ThreeDsExternal::new("01234567980123456789", "01", "ABCDEF");
+///
+/// assert!(!format!("{result:?}").contains("ABCDEF"));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ThreeDsExternal {
-    xid: String,
+    xid: Secret,
     eci: String,
-    cavv: String,
+    cavv: Secret,
 }
 
 impl ThreeDsExternal {
@@ -66,9 +68,9 @@ impl ThreeDsExternal {
     #[must_use]
     pub fn new(xid: impl Into<String>, eci: impl Into<String>, cavv: impl Into<String>) -> Self {
         Self {
-            xid: xid.into(),
+            xid: Secret::new(xid),
             eci: eci.into(),
-            cavv: cavv.into(),
+            cavv: Secret::new(cavv),
         }
     }
 }
