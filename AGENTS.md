@@ -9,7 +9,9 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 - Require `laravel-rust` with a caret version, never an exact pin: an exact pin conflicts with the version an application chose.
 - Keep the crate name (`netipar-simplepay`), the import name (`netipar_simplepay`), Cargo metadata, documentation, and examples aligned.
 - Keep tests focused on observable package behavior through the public API: provider wiring, configuration, routes, and documentation promises.
-- The examples in `README.md` and in the Markdown guides under `docs/` run as doctests (`build.rs` hands the guides to rustdoc). Hide setup on `# ` lines, and assert what the example promises.
+- The examples in `README.md` and in the Markdown guides under `docs/` run as doctests (`build.rs` hands the guides to rustdoc). Hide setup on `# ` lines, and assert what the example promises. Never indent a code block with four spaces in a guide: rustdoc would run it as Rust.
+- Consumer documentation is bilingual: keep `docs/en/` and `docs/hu/` in sync with each other and with the README. A Hungarian guide has the same code blocks as its English pair, with English code comments; only the prose is translated. The README's Documentation table lists every guide in both languages.
+- `docs/en/error-codes.md` and `docs/hu/hibakodok.md` list every code of `src/error_code.rs` with an English and a Hungarian description. Add a new code to both tables.
 
 ## Port Rules
 
