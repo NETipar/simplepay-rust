@@ -38,8 +38,8 @@ impl Client {
     /// Posts `body` to `url` for the merchant, and returns the JSON SimplePay answers with.
     ///
     /// The body gets the merchant's identifier, a salt, and the SDK version, unless it already has
-    /// them. The request is signed with the merchant's secret key, and the response's signature is
-    /// verified with it.
+    /// them. The request is signed with the merchant's secret key, and the response must carry a
+    /// signature that verifies with it.
     pub(crate) async fn post(
         &self,
         url: &str,
@@ -72,9 +72,12 @@ impl Client {
             });
         }
 
-        if let Some(signature) = response.header("Signature")
-            && !signature::verify(&merchant.secret_key, response.bytes(), signature)
-        {
+        // SimplePay signs every response, so one without a signature is refused too.
+        let verified = response.header("Signature").is_some_and(|signature| {
+            signature::verify(&merchant.secret_key, response.bytes(), signature)
+        });
+
+        if !verified {
             return Err(Error::InvalidSignature);
         }
 

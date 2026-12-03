@@ -220,14 +220,20 @@ async fn a_handler_starts_a_payment_and_sends_the_customer_to_the_payment_page(a
 async fn start_sends_every_optional_field_under_its_official_name(app: Application) {
     app.travel_to(noon());
 
-    let http = client::fake();
+    let http = client::fake().with(
+        "*/v2/start",
+        signed(
+            &json!({"transactionId": 12345, "paymentUrl": "https://example.com/pay"}),
+            EUR_KEY,
+        ),
+    );
     let simplepay = app.resolve::<SimplePay>().await;
 
-    let request = request_with_every_option();
-
-    // The fake answers with an empty body, which is not a start response.
-    let error = simplepay.payment().start(&request).await.unwrap_err();
-    assert!(matches!(error, Error::Json(_)), "{error}");
+    simplepay
+        .payment()
+        .start(&request_with_every_option())
+        .await
+        .unwrap();
 
     let (_, body) = sent(&http, EUR_KEY);
 
@@ -732,16 +738,38 @@ async fn a_response_signed_with_another_key_is_refused(app: Application) {
 }
 
 #[laravel::test(app = create)]
-async fn a_response_without_a_signature_is_accepted_as_the_php_package_does(app: Application) {
+async fn a_response_without_a_signature_is_refused(app: Application) {
     let _http = client::fake().with(
         "*/v2/start",
         json!({"transactionId": 12345, "paymentUrl": "https://example.com/pay"}),
     );
 
     let simplepay = app.resolve::<SimplePay>().await;
-    let response = simplepay.payment().start(&start_request()).await.unwrap();
+    let error = simplepay
+        .payment()
+        .start(&start_request())
+        .await
+        .unwrap_err();
 
-    assert_eq!(response.transaction_id, 12345);
+    assert!(matches!(error, Error::InvalidSignature), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "SimplePay response signature verification failed"
+    );
+}
+
+#[laravel::test(app = create)]
+async fn a_signed_response_of_another_shape_is_a_json_error(app: Application) {
+    let _http = client::fake().with("*/v2/start", signed(&json!({"unexpected": true}), HUF_KEY));
+
+    let simplepay = app.resolve::<SimplePay>().await;
+    let error = simplepay
+        .payment()
+        .start(&start_request())
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, Error::Json(_)), "{error}");
 }
 
 #[laravel::test(app = create)]

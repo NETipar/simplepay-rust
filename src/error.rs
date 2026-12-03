@@ -29,7 +29,7 @@ pub enum Error {
         body: String,
     },
 
-    /// The `Signature` header of a response doesn't match its body.
+    /// A response has no `Signature` header, or the header doesn't match the body.
     #[error("SimplePay response signature verification failed")]
     InvalidSignature,
 
