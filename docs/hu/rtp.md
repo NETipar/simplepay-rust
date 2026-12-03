@@ -122,14 +122,16 @@ use netipar_simplepay::{Currency, Error, RtpRefundRequest, SimplePay};
 pub async fn refund(simplepay: &SimplePay) -> Result<(), Error> {
     simplepay
         .rtp()
-        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15).original_total(25))
+        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25))
         .await?;
 
     Ok(())
 }
 ```
 
-Az `RtpRefundRequest::for_order(currency, order_ref, amount)` a tranzakciót az azonosítója helyett a rendelési hivatkozásoddal nevezi meg.
+Az argumentumok: a pénznem, a tranzakció SimplePay-azonosítója, a visszaadandó összeg, és az az összeg, amellyel a fizetési kérelem indult. Az utolsó nélkül a SimplePay a visszatérítést az `5020`-as hibakóddal utasítja el.
+
+Az `RtpRefundRequest::for_order(currency, order_ref, amount, original_total)` a tranzakciót az azonosítója helyett a rendelési hivatkozásoddal nevezi meg.
 
 ## Visszavonás
 
@@ -148,10 +150,12 @@ pub async fn reverse(simplepay: &SimplePay) -> Result<(), Error> {
 }
 ```
 
-Az `RtpRef::OrderRef` és az `RtpRef::Package` a kérelmet a rendelési hivatkozásoddal, illetve egy csomag minden kérelmét nevezi meg.
+Az `RtpRef::OrderRef` a kérelmet a rendelési hivatkozásoddal nevezi meg. A visszavont kérelem állapota `REVERSED`.
+
+A SimplePay egyszerre egy kérelmet von vissza. Egy csomag visszavonásához kérdezd le a kérelmeit az `RtpQuery::package`-dzsel, és vond vissza őket egyenként.
 
 ## Megjegyzések
 
 - A `query`, a `refund`, a `reverse` és a `do_payments` a SimplePay válaszát változatlanul adja vissza `serde_json::Value`-ként.
 - A kérések `Debug` kimenete és a kérésnapló kitakarja a vásárló bankszámlaszámát.
-- A visszatérítés megnevezése rendelési hivatkozással, illetve a visszavonásé rendelési vagy csomaghivatkozással a hivatalos SDK mintáiból származik; a SimplePay dokumentációja csak a tranzakcióazonosítót írja le.
+- A visszatérítés és a visszavonás megnevezése rendelési hivatkozással a hivatalos SDK mintáiból származik; a SimplePay dokumentációja csak a tranzakcióazonosítót írja le. A SimplePay sandboxában mindkettő működik.

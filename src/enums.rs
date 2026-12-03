@@ -176,7 +176,7 @@ open_enum! {
         Fraud => "FRAUD",
         /// The transaction was refunded.
         Refund => "REFUND",
-        /// The reservation of a two-step payment was released.
+        /// The reservation of a two-step payment was released, or a Request to Pay was reversed.
         Reversed => "REVERSED",
     }
 }

@@ -38,7 +38,7 @@ Az `eam_type` megmondja, hogyan indítja a vásárló a fizetést:
 - `6`: deeplink és NFC
 - `7`: mindhárom
 
-A még `INIT` állapotú tranzakció megszakítható a `payment().cancel()` hívással; lásd [Lekérdezés, visszatérítés és megszakítás](lekerdezes-es-sztorno.md).
+A még `INIT` állapotú tranzakció megszakítható a `payment().cancel()` hívással; lásd [Lekérdezés, visszatérítés és megszakítás](lekerdezes-es-sztorno.md). A SimplePay sandboxában az elindított azonnali fizetés rögtön `INPAYMENT` állapotú, és a megszakítást a rendszer elutasítja.
 
 ## Apple Pay a saját fizetési oldalon
 

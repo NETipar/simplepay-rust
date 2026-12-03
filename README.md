@@ -317,7 +317,7 @@ pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
     .await?;
 
     rtp.query(Currency::Huf, &RtpQuery::order_ref("RTP-001").detailed(true)).await?;
-    rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15)).await?;
+    rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25)).await?;
     rtp.reverse(Currency::Huf, RtpRef::Transaction("102264204".to_owned())).await?;
 
     Ok(())
@@ -499,9 +499,23 @@ cargo test --locked --doc --all-features
 
 The examples in this README and in the guides under `docs/` run as doctests.
 
+The tests fake the SimplePay API. `tests/sandbox.rs` holds the ones that call SimplePay's real sandbox; they are ignored unless you name them and give a sandbox merchant account, such as the demo accounts SimplePay publishes:
+
+```sh
+SIMPLEPAY_HUF_MERCHANT=... SIMPLEPAY_HUF_SECRET_KEY=... cargo test --test sandbox -- --ignored --test-threads=1
+```
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing
+
+Please review the [contributing guide](.github/CONTRIBUTING.md) before opening a pull request.
+
+## Security Vulnerabilities
+
+Please review the [security policy](.github/SECURITY.md) on how to report security vulnerabilities.
 
 ## License
 

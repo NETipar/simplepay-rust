@@ -308,7 +308,8 @@ impl RtpDoRequest {
 /// ```
 /// use netipar_simplepay::{Currency, RtpRefundRequest};
 ///
-/// let request = RtpRefundRequest::new(Currency::Huf, "102264132", 15).original_total(25);
+/// // Gives back 15 forints of a request of 25.
+/// let request = RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -323,63 +324,57 @@ pub struct RtpRefundRequest {
         serialize_with = "rust_decimal::serde::float::serialize"
     )]
     amount: Decimal,
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "rust_decimal::serde::float_option::serialize"
-    )]
-    original_total: Option<Decimal>,
+    #[serde(serialize_with = "rust_decimal::serde::float::serialize")]
+    original_total: Decimal,
 }
 
 impl RtpRefundRequest {
     /// Refunds `amount` of the transaction with the given SimplePay identifier.
+    ///
+    /// `original_total` is the amount the payment request was started with. SimplePay refuses a
+    /// refund without it, with the error code `5020`.
     #[must_use]
     pub fn new(
         currency: Currency,
         transaction_id: impl Into<String>,
         amount: impl Into<Decimal>,
+        original_total: impl Into<Decimal>,
     ) -> Self {
         Self {
             currency,
             transaction_id: Some(transaction_id.into()),
             order_ref: None,
             amount: amount.into(),
-            original_total: None,
+            original_total: original_total.into(),
         }
     }
 
-    /// Refunds `amount` of the transaction with the given order reference of yours, as the
-    /// official SDK sample offers instead of the identifier.
+    /// Refunds `amount` of the transaction with the given order reference of yours, instead of
+    /// its identifier. `original_total` is the amount the payment request was started with.
     #[must_use]
     pub fn for_order(
         currency: Currency,
         order_ref: impl Into<String>,
         amount: impl Into<Decimal>,
+        original_total: impl Into<Decimal>,
     ) -> Self {
         Self {
             currency,
             transaction_id: None,
             order_ref: Some(order_ref.into()),
             amount: amount.into(),
-            original_total: None,
+            original_total: original_total.into(),
         }
-    }
-
-    setters! {
-        /// The original amount of the transaction, as the official SDK sends it.
-        original_total: Decimal,
     }
 }
 
-/// Names a payment request, or a batch of them, for
-/// [`RtpService::reverse`](crate::RtpService::reverse).
+/// Names a payment request for [`RtpService::reverse`](crate::RtpService::reverse).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RtpRef {
     /// The transaction with this SimplePay identifier.
     Transaction(String),
     /// The transaction with this order reference of yours.
     OrderRef(String),
-    /// Every transaction of the batch with this package reference.
-    Package(String),
 }
 
 /// What a Request to Pay query looks for, with [`RtpService::query`](crate::RtpService::query).
