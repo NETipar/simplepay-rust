@@ -317,7 +317,7 @@ pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
     .await?;
 
     rtp.query(Currency::Huf, &RtpQuery::order_ref("RTP-001").detailed(true)).await?;
-    rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15)).await?;
+    rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25)).await?;
     rtp.reverse(Currency::Huf, RtpRef::Transaction("102264204".to_owned())).await?;
 
     Ok(())

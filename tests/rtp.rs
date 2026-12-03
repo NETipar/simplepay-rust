@@ -327,7 +327,7 @@ async fn a_refund_sends_the_official_refund_fields(app: Application) {
     let simplepay = app.resolve::<SimplePay>().await;
     simplepay
         .rtp()
-        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15).original_total(25))
+        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25))
         .await
         .unwrap();
 
@@ -359,7 +359,6 @@ async fn a_reverse_names_the_payment_and_the_currency(app: Application) {
     for payment in [
         RtpRef::Transaction("102264204".to_owned()),
         RtpRef::OrderRef("RTP-1".to_owned()),
-        RtpRef::Package("PKG-1".to_owned()),
     ] {
         rtp.reverse(Currency::Eur, payment).await.unwrap();
     }
@@ -369,11 +368,7 @@ async fn a_reverse_names_the_payment_and_the_currency(app: Application) {
 
     assert_eq!(
         bodies,
-        [
-            eur("transactionId", "102264204"),
-            eur("orderRef", "RTP-1"),
-            eur("packageRef", "PKG-1"),
-        ]
+        [eur("transactionId", "102264204"), eur("orderRef", "RTP-1"),]
     );
 }
 
@@ -384,7 +379,7 @@ async fn a_refund_can_name_the_order_instead_of_the_transaction(app: Application
     let simplepay = app.resolve::<SimplePay>().await;
     simplepay
         .rtp()
-        .refund(&RtpRefundRequest::for_order(Currency::Huf, "RTP-1", 15))
+        .refund(&RtpRefundRequest::for_order(Currency::Huf, "RTP-1", 15, 25))
         .await
         .unwrap();
 
@@ -397,6 +392,7 @@ async fn a_refund_can_name_the_order_instead_of_the_transaction(app: Application
             "currency": "HUF",
             "orderRef": "RTP-1",
             "refundTotal": 15.0,
+            "originalTotal": 25.0,
             "sdkVersion": SDK_VERSION,
         })
     );

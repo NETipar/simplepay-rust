@@ -95,8 +95,11 @@ impl<'a> RtpService<'a> {
             .await
     }
 
-    /// Reverses a payment request the customer hasn't paid yet, or every such request of a
-    /// batch. Returns SimplePay's response as it is.
+    /// Reverses a payment request the customer hasn't paid yet. Returns SimplePay's response as
+    /// it is.
+    ///
+    /// SimplePay reverses one request at a time: for a batch, read its requests with
+    /// [`RtpQuery::package`](crate::RtpQuery::package) and reverse each.
     ///
     /// If the customer pays after the reversal, SimplePay transfers the amount back.
     ///
@@ -111,9 +114,6 @@ impl<'a> RtpService<'a> {
         match payment {
             RtpRef::Transaction(id) => body.insert("transactionId".to_owned(), id.into()),
             RtpRef::OrderRef(order_ref) => body.insert("orderRef".to_owned(), order_ref.into()),
-            RtpRef::Package(package_ref) => {
-                body.insert("packageRef".to_owned(), package_ref.into())
-            }
         };
 
         self.simplepay.post("/rtp/reverse", body, currency).await

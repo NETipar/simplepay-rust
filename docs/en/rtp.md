@@ -122,14 +122,16 @@ use netipar_simplepay::{Currency, Error, RtpRefundRequest, SimplePay};
 pub async fn refund(simplepay: &SimplePay) -> Result<(), Error> {
     simplepay
         .rtp()
-        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15).original_total(25))
+        .refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15, 25))
         .await?;
 
     Ok(())
 }
 ```
 
-`RtpRefundRequest::for_order(currency, order_ref, amount)` names the transaction by your order reference instead of its identifier.
+The arguments are the currency, the transaction's SimplePay identifier, the amount to give back, and the amount the payment request was started with. SimplePay refuses a refund without the last one, with the error code `5020`.
+
+`RtpRefundRequest::for_order(currency, order_ref, amount, original_total)` names the transaction by your order reference instead of its identifier.
 
 ## Reverse
 
@@ -148,10 +150,12 @@ pub async fn reverse(simplepay: &SimplePay) -> Result<(), Error> {
 }
 ```
 
-`RtpRef::OrderRef` and `RtpRef::Package` name the request by your order reference, or every request of a batch.
+`RtpRef::OrderRef` names the request by your order reference instead. A reversed request has the `REVERSED` status.
+
+SimplePay reverses one request at a time. To withdraw a batch, read its requests with `RtpQuery::package` and reverse each.
 
 ## Notes
 
 - `query`, `refund`, `reverse` and `do_payments` return SimplePay's response as it is, as a `serde_json::Value`.
 - A request's `Debug` output and the request log hide the customer's bank account number.
-- Naming a refund by the order reference, and a reversal by the order or package reference, comes from the official SDK samples; SimplePay's documentation only describes the transaction identifier.
+- Naming a refund or a reversal by the order reference comes from the official SDK samples; SimplePay's documentation only describes the transaction identifier. Both work in SimplePay's sandbox.
