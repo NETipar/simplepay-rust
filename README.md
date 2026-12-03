@@ -3,7 +3,7 @@
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
 > [!WARNING]
-> The port is under development. The crate is not on crates.io yet. This version covers the API calls of the PHP package; the IPN and back routes and the events are not ported yet.
+> The port is under development. The crate is not on crates.io yet, and it has not run against SimplePay's sandbox. It covers the API calls, the IPN and back routes and the events of the PHP package; the logo assets are not ported yet.
 
 ## Installation
 
@@ -367,6 +367,93 @@ assert_eq!(ErrorCode::THREE_DS_CHALLENGE_REDIRECT.code(), 3004);
 assert_eq!(ErrorCode::new(5083).to_string(), "[5083] Token times szükséges");
 assert_eq!(ErrorCode::new(99999).description(), None);
 ```
+
+## IPN and back routes
+
+The provider registers two routes.
+
+### IPN
+
+`POST /simplepay/ipn` receives the notification SimplePay sends when a transaction's status changes. Set its public URL in SimplePay's merchant control panel, for every merchant account. The route has no session and no CSRF protection; it verifies SimplePay's signature instead, and answers an IPN that doesn't verify with `401`.
+
+A verified IPN dispatches `IpnReceived`, then the event of its status:
+
+- `PaymentSucceeded`: `FINISHED`
+- `PaymentAuthorized`: `AUTHORIZED`
+- `PaymentFailed`: `NOTAUTHORIZED`
+- `PaymentCancelled`: `CANCELLED`
+- `PaymentTimedOut`: `TIMEOUT`
+- `PaymentRefunded`: `REFUND`
+
+Listen to them in `with_events`. Every event carries the notification in `ipn`:
+
+```rust
+use laravel::Application;
+use laravel::event::Event;
+use netipar_simplepay::{PaymentSucceeded, SimplePayServiceProvider};
+
+let app = Application::configure()
+#     .replace_env(laravel::config::Env::default())
+    .with_providers(|providers| {
+        providers.add(SimplePayServiceProvider);
+    })
+    .with_events(|events, _| {
+        events.listen(async |event: Event<PaymentSucceeded>| {
+            println!("order {} is paid", event.ipn.order_ref);
+        });
+    })
+    .create();
+# let _ = app;
+```
+
+The route acknowledges the IPN only after the listeners ran. When a listener fails, the route fails too, so SimplePay sends the IPN again later. SimplePay waits 20 seconds for the acknowledgement, so do long work in a queued job.
+
+### Back URL
+
+`GET /simplepay/back` is where SimplePay sends the customer after the payment page, when a request names the route as its `url`. Link to it by its handler:
+
+```rust
+use laravel::prelude::*;
+use netipar_simplepay::{Currency, PaymentRequest};
+
+pub fn request() -> laravel::Result<PaymentRequest> {
+    Ok(PaymentRequest::new(
+        Currency::Huf,
+        2500,
+        "ORDER-123",
+        "customer@example.com",
+        "HU",
+        route!(netipar_simplepay::back)?,
+    ))
+}
+```
+
+The route verifies the `r` and `s` parameters SimplePay appends, then asks the application's `BackResponder` what the customer sees. The default one redirects to `/`; register your own in `with_services`:
+
+```rust
+use laravel::prelude::*;
+use netipar_simplepay::{BackEvent, BackResponder, BackResponse, SimplePayServiceProvider};
+
+let app = Application::configure()
+#     .replace_env(laravel::config::Env::default())
+    .with_providers(|providers| {
+        providers.add(SimplePayServiceProvider);
+    })
+    .with_services(|services| {
+        services.instance(BackResponder::new(
+            async |_request: Request, back: BackResponse| match back.event {
+                BackEvent::Success => Redirect::to(format!("/orders/{}/thanks", back.order_ref)),
+                _ => Redirect::to(format!("/orders/{}/retry", back.order_ref)),
+            },
+        ));
+    })
+    .create();
+# let _ = app;
+```
+
+The back URL says what happened on the payment page, not whether the money arrived: fulfil the order when the IPN arrives, or after a `status` or `query` call.
+
+In a route of your own, `simplepay.payment().handle_ipn(body, signature)` and `handle_back(r, s)` do the same verification.
 
 ## Testing
 
