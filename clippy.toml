@@ -1,0 +1,2 @@
+# "SimplePay" is the payment provider's name in prose, not an identifier that needs backticks.
+doc-valid-idents = ["SimplePay", ".."]
