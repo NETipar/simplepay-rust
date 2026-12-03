@@ -52,16 +52,20 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
-      - name: Test Suite
+      # The default build serves no assets, so it has a test of its own.
+      - name: Test Suite (default features)
         run: cargo test --locked --all-targets
 
+      - name: Test Suite
+        run: cargo test --locked --all-targets --all-features
+
       - name: Doctests
-        run: cargo test --locked --doc
+        run: cargo test --locked --doc --all-features
 
       - name: Documentation
-        run: cargo doc --locked --no-deps
+        run: cargo doc --locked --no-deps --all-features
 
       - name: Package contents
         run: cargo package --locked --list
@@ -88,10 +92,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Test Suite
-        run: cargo test --locked --all-targets
+        run: cargo test --locked --all-targets --all-features
 
       - name: Doctests
-        run: cargo test --locked --doc
+        run: cargo test --locked --doc --all-features
 
   audit:
     runs-on: ubuntu-latest

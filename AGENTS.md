@@ -22,15 +22,15 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 ## Quick Commands
 
 - Formatting check: `cargo fmt --all -- --check`
-- Lints: `cargo clippy --locked --all-targets -- -D warnings`
-- Tests: `cargo test --locked --all-targets`
-- Doctests: `cargo test --locked --doc`
-- Documentation: `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps`
+- Lints: `cargo clippy --locked --all-targets --all-features -- -D warnings`
+- Tests: `cargo test --locked --all-targets --all-features` (and once without `--all-features`: the default build serves no assets)
+- Doctests: `cargo test --locked --doc --all-features`
+- Documentation: `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --all-features`
 - Package contents: `cargo package --locked --list`
 
 ## Architecture
 
-- `src/provider.rs`: `SimplePayServiceProvider` sets the package's config section from the environment and registers the `SimplePay` singleton.
+- `src/provider.rs`: `SimplePayServiceProvider` sets the package's config section from the environment and registers the `SimplePay` singleton. With the `assets` Cargo feature it also embeds `public/` (SimplePay's logos, copied from the PHP package without the designers' source files) and serves it under `/vendor/simplepay`; the feature is off by default, because the images add about 5.5 MB to an application's binary.
 - `src/config.rs`: `SimplePayConfig` is built by `from_env` with `Env::get`, which records an invalid value so the application refuses to start. Merchant accounts are keyed by `Currency` (`merchant`, `merchant_by_id`); `Merchant` hides its secret key in `Debug`. An application overrides fields in `with_config`.
 - `src/signature.rs`: `signature::sign` and `signature::verify` (HMAC-SHA384, base64, over raw bytes; the key is trimmed, as in the PHP package).
 - `src/enums.rs`: values the package sends are closed enums (`Currency`, `PaymentMethod`, `TransactionType`), where an unknown value is a read error. Values SimplePay sends are open enums (`PaymentStatus`, `BackEvent`) with an `Unknown(String)` variant, so a new value never breaks reading a response or a notification.
