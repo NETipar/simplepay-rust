@@ -29,13 +29,18 @@ pub enum Error {
         body: String,
     },
 
-    /// A response has no `Signature` header, or the header doesn't match the body.
+    /// A message from SimplePay has no signature, or the signature doesn't match the message.
     #[error("SimplePay response signature verification failed")]
     InvalidSignature,
 
     /// A request couldn't be written as JSON, or a response isn't the JSON the package expects.
     #[error("invalid SimplePay JSON: {0}")]
     Json(#[from] serde_json::Error),
+
+    /// A message from SimplePay isn't what it should be, such as a back URL parameter that isn't
+    /// Base64.
+    #[error("{0}")]
+    Malformed(&'static str),
 
     /// A query found no transaction.
     #[error("No transactions found in query response")]

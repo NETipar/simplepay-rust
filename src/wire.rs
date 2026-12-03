@@ -20,6 +20,11 @@ pub(crate) fn deadline(after: Duration) -> String {
         .to_string()
 }
 
+/// The current moment, as SimplePay reads a time.
+pub(crate) fn now() -> String {
+    deadline(Duration::ZERO)
+}
+
 /// Sets `key` to the moment `after` from now, unless the body already names one.
 pub(crate) fn default_deadline(body: &mut Map<String, Value>, key: &str, after: Duration) {
     if !body.contains_key(key) {

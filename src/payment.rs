@@ -1,11 +1,14 @@
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value};
 
 use crate::wire::{default_deadline, object};
 use crate::{
-    ApiError, ApplePayDoRequest, ApplePayStartRequest, Currency, Decimal, EamStartRequest, Error,
-    ErrorCode, FinishRequest, FinishResponse, GooglePayButtonConfig, GooglePayDoRequest,
-    GooglePayResponse, PaymentRequest, PaymentResponse, QueryResponse, RefundRequest,
-    RefundResponse, SimplePay, StatusResponse, TransactionRef,
+    ApiError, ApplePayDoRequest, ApplePayStartRequest, BackResponse, Currency, Decimal,
+    EamStartRequest, Error, ErrorCode, FinishRequest, FinishResponse, GooglePayButtonConfig,
+    GooglePayDoRequest, GooglePayResponse, IpnMessage, Merchant, PaymentRequest, PaymentResponse,
+    QueryResponse, RefundRequest, RefundResponse, SimplePay, StatusResponse, TransactionRef,
+    signature,
 };
 
 /// Payments, reached through [`SimplePay::payment`].
@@ -235,6 +238,74 @@ impl<'a> PaymentService<'a> {
         self.simplepay
             .post("/v2/transactionCancel", body, currency)
             .await
+    }
+
+    /// Reads what SimplePay appended to the back URL: `r`, the Base64 encoded result, and `s`, its
+    /// signature.
+    ///
+    /// The package's back route calls it for you; call it yourself in a back route of your own.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when `r` isn't Base64 or isn't the JSON SimplePay sends, when it names
+    /// a merchant that isn't configured, or when `s` isn't its signature.
+    pub fn handle_back(&self, r: &str, s: &str) -> Result<BackResponse, Error> {
+        let json = STANDARD
+            .decode(r)
+            .map_err(|_| Error::Malformed("Invalid base64 in back response r parameter"))?;
+
+        let back: BackResponse = serde_json::from_slice(&json)?;
+
+        let merchant = self
+            .simplepay
+            .config()
+            .merchant_by_id(back.merchant.as_deref().unwrap_or_default())?;
+
+        if !signature::verify(&merchant.secret_key, &json, s) {
+            return Err(Error::InvalidSignature);
+        }
+
+        Ok(back)
+    }
+
+    /// Reads an IPN after verifying its signature. `body` is the request body exactly as it
+    /// arrived, and `signature` is the value of its `Signature` header.
+    ///
+    /// The package's IPN route calls it for you; call it yourself in an IPN route of your own.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the body isn't the JSON SimplePay sends, when it names neither a
+    /// currency nor a merchant that is configured, or when `signature` isn't its signature.
+    pub fn handle_ipn(&self, body: &[u8], signature: &str) -> Result<IpnMessage, Error> {
+        self.verified_ipn(body, signature)
+            .map(|(message, _)| message)
+    }
+
+    /// An IPN with the merchant account it belongs to, whose key signs the acknowledgement.
+    pub(crate) fn verified_ipn(
+        &self,
+        body: &[u8],
+        signature: &str,
+    ) -> Result<(IpnMessage, &'a Merchant), Error> {
+        let config = self.simplepay.config();
+        let data: Value = serde_json::from_slice(body)?;
+
+        let merchant = if !data["currency"].is_null() {
+            config.merchant(serde_json::from_value(data["currency"].clone())?)?
+        } else if let Some(merchant) = data["merchant"].as_str() {
+            config.merchant_by_id(merchant)?
+        } else {
+            return Err(Error::Malformed(
+                "IPN body must contain currency or merchant",
+            ));
+        };
+
+        if !signature::verify(&merchant.secret_key, body, signature) {
+            return Err(Error::InvalidSignature);
+        }
+
+        Ok((serde_json::from_value(data)?, merchant))
     }
 
     /// Sets the moment the payment times out: after the request's timeout, or after the configured

@@ -8,6 +8,8 @@ mod dto;
 mod enums;
 mod error;
 mod error_code;
+mod events;
+mod http;
 mod payment;
 mod provider;
 mod rtp;
@@ -19,15 +21,21 @@ pub use auto_payment::AutoPaymentService;
 pub use card_storage::CardStorageService;
 pub use config::{ApiUrls, GooglePayConfig, Merchant, SimplePayConfig};
 pub use dto::{
-    Address, ApplePayDoRequest, ApplePayStartRequest, AutoPaymentRequest, BrowserData, CardData,
-    CardStorageDoRequest, EamStartRequest, FinishRequest, FinishResponse, GooglePayButtonConfig,
-    GooglePayDoRequest, GooglePayResponse, Item, PaymentRequest, PaymentResponse, QueryResponse,
-    Recurring, RecurringRequest, RedirectUrls, RefundRequest, RefundResponse, RtpDoRequest,
-    RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest, StatusResponse, TransactionRef,
+    Address, ApplePayDoRequest, ApplePayStartRequest, AutoPaymentRequest, BackResponse,
+    BrowserData, CardData, CardStorageDoRequest, EamStartRequest, FinishRequest, FinishResponse,
+    GooglePayButtonConfig, GooglePayDoRequest, GooglePayResponse, IpnMessage, Item, PaymentRequest,
+    PaymentResponse, QueryResponse, Recurring, RecurringRequest, RedirectUrls, RefundRequest,
+    RefundResponse, RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest,
+    StatusResponse, TransactionRef,
 };
 pub use enums::{BackEvent, Currency, PaymentMethod, PaymentStatus, TransactionType};
 pub use error::{ApiError, Error};
 pub use error_code::ErrorCode;
+pub use events::{
+    IpnReceived, PaymentAuthorized, PaymentCancelled, PaymentFailed, PaymentRefunded,
+    PaymentSucceeded, PaymentTimedOut,
+};
+pub use http::{BackQuery, BackResponder, back, ipn};
 pub use payment::PaymentService;
 pub use provider::SimplePayServiceProvider;
 pub use rtp::RtpService;
