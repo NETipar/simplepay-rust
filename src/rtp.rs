@@ -1,0 +1,122 @@
+use serde_json::{Map, Value};
+
+use crate::wire::{default_deadline, object, random_hex};
+use crate::{
+    Currency, Error, PaymentResponse, RtpDoRequest, RtpQuery, RtpRefundRequest, RtpStartRequest,
+    SimplePay,
+};
+
+/// Request to Pay, reached through [`SimplePay::rtp`].
+#[derive(Debug, Clone)]
+pub struct RtpService<'a> {
+    simplepay: &'a SimplePay,
+}
+
+impl<'a> RtpService<'a> {
+    pub(crate) fn new(simplepay: &'a SimplePay) -> Self {
+        Self { simplepay }
+    }
+
+    /// Starts a payment request. Send the customer to the response's `payment_url`.
+    ///
+    /// The customer has to pay by the request's deadline, or within its timeout, or within
+    /// [`RtpStartRequest::DEFAULT_DEADLINE`] when it sets neither.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn start(&self, request: &RtpStartRequest) -> Result<PaymentResponse, Error> {
+        let mut body = object(request)?;
+        default_deadline(
+            &mut body,
+            "deadline",
+            request.timeout.unwrap_or(RtpStartRequest::DEFAULT_DEADLINE),
+        );
+
+        let response = self
+            .simplepay
+            .post("/rtp/start", body, request.currency)
+            .await?;
+
+        Ok(serde_json::from_value(response)?)
+    }
+
+    /// Sends a batch of payment requests (SimplePay's `do` call). Returns SimplePay's response as
+    /// it is.
+    ///
+    /// A batch without a package reference gets a generated one, and a payment without a deadline
+    /// is due within [`RtpDoRequest::DEFAULT_DEADLINE`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn do_payments(&self, request: &RtpDoRequest) -> Result<Value, Error> {
+        let mut body = object(request)?;
+
+        body.entry("packageRef")
+            .or_insert_with(|| format!("pkg{}", &random_hex()[..20]).into());
+
+        let transactions = body.get_mut("transactions").and_then(Value::as_array_mut);
+
+        for transaction in transactions.into_iter().flatten() {
+            if let Some(transaction) = transaction.as_object_mut() {
+                transaction.insert("currency".to_owned(), request.currency.as_str().into());
+                default_deadline(transaction, "deadline", RtpDoRequest::DEFAULT_DEADLINE);
+            }
+        }
+
+        self.simplepay.post("/rtp/do", body, request.currency).await
+    }
+
+    /// Reads payment requests: one by its identifier or order reference, or a whole batch.
+    /// Returns SimplePay's response as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn query(&self, currency: Currency, query: RtpQuery) -> Result<Value, Error> {
+        let mut body = Map::new();
+
+        match query {
+            RtpQuery::Transaction(id) => body.insert("transactionIds".to_owned(), vec![id].into()),
+            RtpQuery::OrderRef(order_ref) => {
+                body.insert("orderRefs".to_owned(), vec![order_ref].into())
+            }
+            RtpQuery::Package(package_ref) => {
+                body.insert("packageRef".to_owned(), package_ref.into())
+            }
+        };
+
+        self.simplepay.post("/rtp/query", body, currency).await
+    }
+
+    /// Refunds all or part of a paid request. Returns SimplePay's response as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn refund(&self, request: &RtpRefundRequest) -> Result<Value, Error> {
+        self.simplepay
+            .post("/rtp/refund", object(request)?, request.currency)
+            .await
+    }
+
+    /// Reverses a payment request that hasn't completed yet. Returns SimplePay's response as it
+    /// is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn reverse(&self, currency: Currency, transaction_id: &str) -> Result<Value, Error> {
+        let mut body = Map::new();
+        body.insert("currency".to_owned(), currency.as_str().into());
+        body.insert("transactionId".to_owned(), transaction_id.into());
+
+        self.simplepay.post("/rtp/reverse", body, currency).await
+    }
+}

@@ -1,11 +1,11 @@
-use std::time::Duration;
-
-use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::wire::{default_deadline, object};
 use crate::{
-    Currency, Error, FinishRequest, FinishResponse, Merchant, PaymentRequest, PaymentResponse,
-    QueryResponse, RefundRequest, RefundResponse, SimplePay, StatusResponse, TransactionRef,
+    ApiError, ApplePayDoRequest, ApplePayStartRequest, Currency, Decimal, EamStartRequest, Error,
+    ErrorCode, FinishRequest, FinishResponse, GooglePayButtonConfig, GooglePayDoRequest,
+    GooglePayResponse, PaymentRequest, PaymentResponse, QueryResponse, RefundRequest,
+    RefundResponse, SimplePay, StatusResponse, TransactionRef,
 };
 
 /// Payments, reached through [`SimplePay::payment`].
@@ -29,17 +29,113 @@ impl<'a> PaymentService<'a> {
     /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
     /// SimplePay answers with error codes.
     pub async fn start(&self, request: &PaymentRequest) -> Result<PaymentResponse, Error> {
-        let config = self.simplepay.config();
-
         let mut body = object(request)?;
-        body.insert(
-            "timeout".to_owned(),
-            deadline(request.timeout.unwrap_or(config.timeout)).into(),
-        );
+        self.timeout(&mut body, request.timeout);
 
-        let response = self.post("/v2/start", body, request.currency).await?;
+        let response = self
+            .simplepay
+            .post("/v2/start", body, request.currency)
+            .await?;
 
         Ok(serde_json::from_value(response)?)
+    }
+
+    /// Starts an instant payment (EAM, known as qvik). Returns SimplePay's response as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn start_eam(&self, request: &EamStartRequest) -> Result<Value, Error> {
+        let mut body = object(request)?;
+        self.timeout(&mut body, request.timeout);
+
+        self.simplepay
+            .post("/v2/starteam", body, request.currency)
+            .await
+    }
+
+    /// Starts an Apple Pay session. Returns SimplePay's response as it is; the page hands it to
+    /// Apple Pay.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn start_apple_pay(&self, request: &ApplePayStartRequest) -> Result<Value, Error> {
+        let mut body = object(request)?;
+        self.timeout(&mut body, request.timeout);
+
+        self.simplepay
+            .post("/v2/startapplepay", body, request.currency)
+            .await
+    }
+
+    /// Completes an Apple Pay payment with the token Apple Pay gave the page. Returns SimplePay's
+    /// response as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with error codes.
+    pub async fn do_apple_pay(&self, request: &ApplePayDoRequest) -> Result<Value, Error> {
+        self.simplepay
+            .post("/v2/doapplepay", object(request)?, request.currency)
+            .await
+    }
+
+    /// Charges a Google Pay token on your own checkout page.
+    ///
+    /// When the card issuer asks for a 3DS challenge, SimplePay answers with error code 3004 and a
+    /// redirect URL. That is a normal outcome here: the response carries the URL in
+    /// [`redirect_url`](GooglePayResponse::redirect_url) instead of the call failing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the currency has no merchant account, the request fails, or
+    /// SimplePay answers with other error codes.
+    pub async fn do_google_pay(
+        &self,
+        request: &GooglePayDoRequest,
+    ) -> Result<GooglePayResponse, Error> {
+        let mut body = object(request)?;
+        self.timeout(&mut body, request.timeout);
+
+        let response = match self
+            .simplepay
+            .post("/v2/dogooglepay", body, request.currency)
+            .await
+        {
+            Ok(response) => response,
+            Err(Error::Api(error)) if is_challenge(&error) => error.body().clone(),
+            Err(error) => return Err(error),
+        };
+
+        Ok(serde_json::from_value(response)?)
+    }
+
+    /// The values the Google Pay button needs on your checkout page.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MerchantNotConfigured`] when the currency has no merchant account.
+    pub fn google_pay_config(
+        &self,
+        currency: Currency,
+        total: impl Into<Decimal>,
+    ) -> Result<GooglePayButtonConfig, Error> {
+        let config = self.simplepay.config();
+
+        Ok(GooglePayButtonConfig {
+            gpay_merchant_id: config.google_pay.merchant_id.clone(),
+            gpay_merchant_name: config.google_pay.merchant_name.clone(),
+            gpay_environment: if config.sandbox { "TEST" } else { "PRODUCTION" },
+            gateway: "simplepay",
+            gateway_merchant_id: config.merchant(currency)?.id.clone(),
+            payment_type: "CARD",
+            total: total.into().round_dp(2).normalize().to_string(),
+            currency,
+        })
     }
 
     /// Finishes a two-step payment: charges all or part of the amount it reserved.
@@ -50,6 +146,7 @@ impl<'a> PaymentService<'a> {
     /// SimplePay answers with error codes.
     pub async fn finish(&self, request: &FinishRequest) -> Result<FinishResponse, Error> {
         let response = self
+            .simplepay
             .post("/v2/finish", object(request)?, request.currency)
             .await?;
 
@@ -64,6 +161,7 @@ impl<'a> PaymentService<'a> {
     /// SimplePay answers with error codes.
     pub async fn refund(&self, request: &RefundRequest) -> Result<RefundResponse, Error> {
         let response = self
+            .simplepay
             .post("/v2/refund", object(request)?, request.currency)
             .await?;
 
@@ -82,7 +180,7 @@ impl<'a> PaymentService<'a> {
         currency: Currency,
         transaction: impl Into<TransactionRef>,
     ) -> Result<QueryResponse, Error> {
-        let merchant = self.merchant(currency)?;
+        let merchant = self.simplepay.config().merchant(currency)?;
 
         let mut body = Map::new();
         body.insert("currency".to_owned(), currency.as_str().into());
@@ -94,7 +192,7 @@ impl<'a> PaymentService<'a> {
             }
         };
 
-        let response = self.post("/v2/query", body, currency).await?;
+        let response = self.simplepay.post("/v2/query", body, currency).await?;
 
         QueryResponse::from_response(response, currency, &merchant.id)
     }
@@ -114,7 +212,7 @@ impl<'a> PaymentService<'a> {
         let mut body = Map::new();
         identify(&mut body, transaction.into());
 
-        let response = self.post("/v2/status", body, currency).await?;
+        let response = self.simplepay.post("/v2/status", body, currency).await?;
 
         Ok(serde_json::from_value(response)?)
     }
@@ -134,29 +232,20 @@ impl<'a> PaymentService<'a> {
         body.insert("currency".to_owned(), currency.as_str().into());
         identify(&mut body, transaction.into());
 
-        self.post("/v2/transactionCancel", body, currency).await
+        self.simplepay
+            .post("/v2/transactionCancel", body, currency)
+            .await
     }
 
-    fn merchant(&self, currency: Currency) -> Result<&'a Merchant, Error> {
-        self.simplepay.config().merchant(currency)
+    /// Sets the moment the payment times out: after the request's timeout, or after the configured
+    /// one when the request sets none.
+    fn timeout(&self, body: &mut Map<String, Value>, timeout: Option<std::time::Duration>) {
+        default_deadline(
+            body,
+            "timeout",
+            timeout.unwrap_or(self.simplepay.config().timeout),
+        );
     }
-
-    async fn post(
-        &self,
-        endpoint: &str,
-        body: Map<String, Value>,
-        currency: Currency,
-    ) -> Result<Value, Error> {
-        let merchant = self.merchant(currency)?;
-        let url = format!("{}{endpoint}", self.simplepay.config().api_url());
-
-        self.simplepay.client().post(&url, body, merchant).await
-    }
-}
-
-/// A request as the JSON object the client completes and signs.
-fn object(request: &impl Serialize) -> Result<Map<String, Value>, Error> {
-    Ok(serde_json::from_value(serde_json::to_value(request)?)?)
 }
 
 /// Names the transaction of a request by its identifier or its order reference.
@@ -167,10 +256,13 @@ fn identify(body: &mut Map<String, Value>, transaction: TransactionRef) {
     };
 }
 
-/// The moment `timeout` from now, as SimplePay reads it: ISO 8601 with a UTC offset.
-fn deadline(timeout: Duration) -> String {
-    laravel::now()
-        .saturating_add(timeout)
-        .strftime("%Y-%m-%dT%H:%M:%S%:z")
-        .to_string()
+/// Whether an API error is a 3DS challenge that names the transaction and where to send the
+/// customer.
+fn is_challenge(error: &ApiError) -> bool {
+    let body = error.body();
+
+    error.has(ErrorCode::THREE_DS_CHALLENGE_REDIRECT)
+        && body["redirectUrl"].is_string()
+        && !body["transactionId"].is_null()
+        && !body["orderRef"].is_null()
 }

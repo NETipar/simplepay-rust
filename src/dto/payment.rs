@@ -4,6 +4,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
 use super::lenient;
+use super::secret::Secret;
 use crate::{Address, Currency, Item, PaymentMethod, Recurring, RedirectUrls};
 
 /// A payment to start with [`PaymentService::start`](crate::PaymentService::start).
@@ -45,7 +46,7 @@ pub struct PaymentRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     two_step: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    card_secret: Option<String>,
+    card_secret: Option<Secret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     recurring: Option<Recurring>,
     #[serde(
@@ -121,6 +122,13 @@ impl PaymentRequest {
         self
     }
 
+    /// The secret the customer gives when the payment stores their card for OneClick payments.
+    #[must_use]
+    pub fn card_secret(mut self, card_secret: impl Into<String>) -> Self {
+        self.card_secret = Some(Secret::new(card_secret));
+        self
+    }
+
     setters! {
         /// How long the payment stays open, instead of the configured timeout.
         timeout: Duration,
@@ -131,9 +139,6 @@ impl PaymentRequest {
         /// Whether the payment is two-step. `true` only reserves the amount until you finish the
         /// payment; `false` charges it at once, even on a two-step merchant account.
         two_step: bool,
-        /// The secret the customer gives when the payment stores their card for OneClick
-        /// payments.
-        card_secret: String,
         /// The terms of a recurring card registration.
         recurring: Recurring,
         /// How the customer is registered with you, sent as `threeDSReqAuthMethod`: `01` for a

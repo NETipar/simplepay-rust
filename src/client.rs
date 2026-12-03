@@ -3,7 +3,7 @@
 use laravel::http::client::Client as HttpClient;
 use serde_json::{Map, Value};
 
-use crate::{ApiError, Error, ErrorCode, Merchant, signature};
+use crate::{ApiError, Error, ErrorCode, Merchant, signature, wire};
 
 /// The client identifier every request carries, as the official SDKs send theirs.
 pub(crate) const SDK_VERSION: &str = "SimplePay_Rust_SDK_2.1_Laravel";
@@ -47,7 +47,9 @@ impl Client {
         merchant: &Merchant,
     ) -> Result<Value, Error> {
         body.insert("merchant".to_owned(), merchant.id.clone().into());
-        body.entry("salt").or_insert_with(|| salt().into());
+        // The salt makes two otherwise equal bodies differ.
+        body.entry("salt")
+            .or_insert_with(|| wire::random_hex().into());
         body.entry("sdkVersion")
             .or_insert_with(|| SDK_VERSION.into());
 
@@ -90,11 +92,6 @@ impl Client {
             None => Ok(data),
         }
     }
-}
-
-/// A random 32-character hexadecimal string, which makes two otherwise equal bodies differ.
-fn salt() -> String {
-    laravel::str::uuid().simple().to_string()
 }
 
 /// The codes of a response's `errorCodes` list, if it has any. SimplePay sends a code as a number
