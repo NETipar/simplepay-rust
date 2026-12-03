@@ -3,7 +3,7 @@
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
 > [!WARNING]
-> The port is under development. The crate is not on crates.io yet. This version starts, finishes, refunds, queries and cancels payments; card storage, Request to Pay, Apple Pay, Google Pay and the IPN and back routes are not ported yet.
+> The port is under development. The crate is not on crates.io yet. This version covers the API calls of the PHP package; the IPN and back routes and the events are not ported yet.
 
 ## Installation
 
@@ -138,6 +138,184 @@ pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
     }
 
     payment.cancel(Currency::Huf, "ORDER-124").await?;
+
+    Ok(())
+}
+```
+
+### Card storage and recurring payments
+
+A payment started with `.card_secret(..)` stores the card for OneClick payments; one started with `.recurring(..)` returns recurring tokens. `card_storage()` charges them later:
+
+```rust
+use netipar_simplepay::{
+    CardStorageDoRequest, Currency, Error, PaymentRequest, Recurring, RecurringRequest, SimplePay,
+    TransactionType,
+};
+
+pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
+    let back = "https://example.com/simplepay/back";
+    let cards = simplepay.card_storage();
+
+    // Store the card with a payment. The customer's secret protects it.
+    let registration = simplepay
+        .payment()
+        .start(
+            &PaymentRequest::new(Currency::Huf, 2500, "ORDER-123", "customer@example.com", "HU", back)
+                .card_secret("the-customers-secret"),
+        )
+        .await?;
+
+    // Charge the stored card. Its identifier is the transaction identifier of the registration.
+    let card_id = registration.transaction_id.to_string();
+    cards
+        .do_payment(
+            &CardStorageDoRequest::new(Currency::Huf, &card_id, "ORDER-124", 1500, "customer@example.com", back)
+                .card_secret("the-customers-secret"),
+        )
+        .await?;
+
+    // A recurring registration returns tokens to charge later.
+    let subscription = simplepay
+        .payment()
+        .start(
+            &PaymentRequest::new(Currency::Huf, 9900, "SUB-2027-01", "customer@example.com", "HU", back)
+                .recurring(Recurring::new(12, "2027-12-31T00:00:00+02:00", 10_000)),
+        )
+        .await?;
+
+    cards
+        .do_recurring(&RecurringRequest::new(
+            Currency::Huf,
+            &subscription.tokens[0],
+            "SUB-2027-02",
+            9900,
+            "customer@example.com",
+            back,
+            TransactionType::Mit,
+        ))
+        .await?;
+
+    // Remove the stored card.
+    cards.card_cancel(Currency::Huf, &card_id).await?;
+
+    Ok(())
+}
+```
+
+`card_query`, `token_query` and `token_cancel` read a stored card, and read or invalidate a token. When the card issuer asks for a 3DS challenge, `do_payment` fails with error code 3004; see [Errors](#errors).
+
+### Card data on your own page
+
+`auto_payment()` charges card data your own page collected. The `Debug` output of `CardData` hides the number, the expiry and the verification code:
+
+```rust
+use netipar_simplepay::{AutoPaymentRequest, CardData, Currency, Error, SimplePay, TransactionType};
+
+pub async fn charge(simplepay: &SimplePay, card: CardData) -> Result<serde_json::Value, Error> {
+    let request = AutoPaymentRequest::new(
+        Currency::Huf,
+        1500,
+        "ORDER-125",
+        "customer@example.com",
+        card,
+        TransactionType::Cit,
+    )
+    .url("https://example.com/simplepay/back");
+
+    simplepay.auto_payment().auto(&request).await
+}
+```
+
+### Instant payment, Apple Pay and Google Pay
+
+```rust
+use netipar_simplepay::{
+    ApplePayDoRequest, ApplePayStartRequest, Currency, EamStartRequest, Error, GooglePayDoRequest,
+    SimplePay,
+};
+
+pub async fn examples(simplepay: &SimplePay, apple_token: &str, google_token: &str) -> Result<(), Error> {
+    let back = "https://example.com/simplepay/back";
+    let payment = simplepay.payment();
+
+    // An instant payment (EAM, known as qvik) with a QR code and a deeplink.
+    payment
+        .start_eam(&EamStartRequest::new(Currency::Huf, 3000, "ORDER-EAM-1", "customer@example.com", back).eam_type(4))
+        .await?;
+
+    // Apple Pay: start a session for the registered domain, then complete it with the page's token.
+    payment
+        .start_apple_pay(&ApplePayStartRequest::new(
+            Currency::Huf,
+            1500,
+            "ORDER-AP-1",
+            "customer@example.com",
+            back,
+            "shop.example.com",
+        ))
+        .await?;
+    payment
+        .do_apple_pay(&ApplePayDoRequest::new(Currency::Huf, 581_841_992, "ORDER-AP-1", apple_token))
+        .await?;
+
+    // Google Pay on your own checkout page. A 3DS challenge is a normal outcome here.
+    let charge = payment
+        .do_google_pay(&GooglePayDoRequest::new(
+            Currency::Huf,
+            1500,
+            "ORDER-GPAY-1",
+            "customer@example.com",
+            google_token,
+            back,
+        ))
+        .await?;
+
+    if let Some(url) = &charge.redirect_url {
+        println!("send the customer to {url}");
+    }
+
+    // The values the Google Pay button needs; the struct serializes to JSON for the page.
+    let button = payment.google_pay_config(Currency::Huf, 1500)?;
+    println!("{}", button.gpay_environment);
+
+    Ok(())
+}
+```
+
+### Request to Pay
+
+```rust
+use netipar_simplepay::{
+    Currency, Error, RtpDoRequest, RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest, SimplePay,
+};
+
+pub async fn examples(simplepay: &SimplePay) -> Result<(), Error> {
+    let rtp = simplepay.rtp();
+
+    // One payment request: send the customer to response.payment_url.
+    let response = rtp
+        .start(&RtpStartRequest::new(
+            Currency::Huf,
+            5000,
+            "RTP-001",
+            "customer@example.com",
+            "https://example.com/simplepay/back",
+            "John Doe",
+        ))
+        .await?;
+    println!("{}", response.payment_url);
+
+    // A batch of payment requests.
+    rtp.do_payments(&RtpDoRequest::new(
+        Currency::Huf,
+        [RtpPayment::new("RTP-002", 1000, "a@example.com", "Customer A")],
+    ))
+    .await?;
+
+    rtp.query(Currency::Huf, RtpQuery::OrderRef("RTP-001".to_owned())).await?;
+    rtp.refund(&RtpRefundRequest::new(Currency::Huf, "102264132", 15)).await?;
+    rtp.reverse(Currency::Huf, "102264204").await?;
 
     Ok(())
 }

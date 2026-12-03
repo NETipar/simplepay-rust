@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 
+mod auto_payment;
+mod card_storage;
 mod client;
 mod config;
 mod dto;
@@ -8,19 +10,27 @@ mod error;
 mod error_code;
 mod payment;
 mod provider;
+mod rtp;
 pub mod signature;
 mod simplepay;
+mod wire;
 
+pub use auto_payment::AutoPaymentService;
+pub use card_storage::CardStorageService;
 pub use config::{ApiUrls, GooglePayConfig, Merchant, SimplePayConfig};
 pub use dto::{
-    Address, FinishRequest, FinishResponse, Item, PaymentRequest, PaymentResponse, QueryResponse,
-    Recurring, RedirectUrls, RefundRequest, RefundResponse, StatusResponse, TransactionRef,
+    Address, ApplePayDoRequest, ApplePayStartRequest, AutoPaymentRequest, BrowserData, CardData,
+    CardStorageDoRequest, EamStartRequest, FinishRequest, FinishResponse, GooglePayButtonConfig,
+    GooglePayDoRequest, GooglePayResponse, Item, PaymentRequest, PaymentResponse, QueryResponse,
+    Recurring, RecurringRequest, RedirectUrls, RefundRequest, RefundResponse, RtpDoRequest,
+    RtpPayment, RtpQuery, RtpRefundRequest, RtpStartRequest, StatusResponse, TransactionRef,
 };
 pub use enums::{BackEvent, Currency, PaymentMethod, PaymentStatus, TransactionType};
 pub use error::{ApiError, Error};
 pub use error_code::ErrorCode;
 pub use payment::PaymentService;
 pub use provider::SimplePayServiceProvider;
+pub use rtp::RtpService;
 /// The decimal type of amounts, re-exported so an application needs no dependency of its own.
 pub use rust_decimal::Decimal;
 pub use simplepay::SimplePay;

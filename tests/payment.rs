@@ -3,83 +3,33 @@
 use std::time::Duration;
 
 use laravel::container::Inject;
-use laravel::foundation::ApplicationBuilder;
-use laravel::http::client::{self, FakeResponse, HttpFake};
+use laravel::http::client;
 use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
 use netipar_simplepay::{
     Address, Currency, Decimal, Error, ErrorCode, FinishRequest, Item, PaymentMethod,
     PaymentRequest, PaymentStatus, Recurring, RedirectUrls, RefundRequest, SimplePay,
-    SimplePayConfig, SimplePayServiceProvider, signature,
+    SimplePayConfig,
 };
-use serde_json::Value;
 
-const HUF_KEY: &str = "TEST_HUF_SECRET_KEY";
-const EUR_KEY: &str = "TEST_EUR_SECRET_KEY";
-const SDK_VERSION: &str = "SimplePay_Rust_SDK_2.1_Laravel";
+mod common;
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("SIMPLEPAY_HUF_MERCHANT", "TEST_HUF_MERCHANT"),
-            ("SIMPLEPAY_HUF_SECRET_KEY", HUF_KEY),
-            ("SIMPLEPAY_EUR_MERCHANT", "TEST_EUR_MERCHANT"),
-            ("SIMPLEPAY_EUR_SECRET_KEY", EUR_KEY),
-        ])
-        .with_providers(|providers| {
-            providers.add(SimplePayServiceProvider);
-        })
+use common::{EUR_KEY, HUF_KEY, SDK_VERSION, configure, create, noon, sent, signed};
+
+/// An application with a host route that starts a payment, as an application's handler would.
+fn create_with_route() -> Application {
+    configure()
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.get("/pay", pay);
             });
         })
+        .create()
 }
 
-/// A host route that starts a payment, as an application's handler would.
 async fn pay(simplepay: Inject<SimplePay>) -> laravel::Result<Redirect> {
     let response = simplepay.payment().start(&start_request()).await?;
 
     Ok(Redirect::to(response.payment_url))
-}
-
-fn create() -> Application {
-    configure().create()
-}
-
-/// A response as SimplePay sends it: a JSON body with its signature in the header.
-fn signed(body: &Value, secret_key: &str) -> FakeResponse {
-    let json = body.to_string();
-
-    client::response()
-        .header("Content-Type", "application/json")
-        .header("Signature", &signature::sign(secret_key, &json))
-        .body(json)
-}
-
-/// The URL and the body of the only request sent, after checking that the request is signed with
-/// the merchant's key and carries a fresh salt. The salt is left out of the returned body.
-fn sent(http: &HttpFake, secret_key: &str) -> (String, Value) {
-    let requests = http.sent();
-    assert_eq!(requests.len(), 1, "exactly one request should be sent");
-    let request = &requests[0];
-
-    let signature = request.header("Signature").expect("a signed request");
-    assert!(signature::verify(secret_key, request.body(), signature));
-    assert_eq!(request.header("Content-Type"), Some("application/json"));
-
-    let mut body: Value = request.json().expect("a JSON body");
-    let salt = body
-        .as_object_mut()
-        .unwrap()
-        .remove("salt")
-        .expect("a salt");
-    let salt = salt.as_str().expect("a text salt");
-    assert_eq!(salt.len(), 32);
-    assert!(salt.chars().all(|character| character.is_ascii_hexdigit()));
-
-    (request.url().to_owned(), body)
 }
 
 fn start_request() -> PaymentRequest {
@@ -91,10 +41,6 @@ fn start_request() -> PaymentRequest {
         "HU",
         "https://example.com/payment/back",
     )
-}
-
-fn noon() -> Timestamp {
-    "2026-12-03T12:00:00Z".parse().unwrap()
 }
 
 #[laravel::test(app = create)]
@@ -127,7 +73,7 @@ async fn start_sends_a_signed_request_and_reads_the_response(app: Application) {
     );
     assert_eq!(response.tokens, Vec::<String>::new());
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(url, "https://sandbox.simplepay.hu/payment/v2/start");
     assert_eq!(
@@ -199,7 +145,7 @@ fn request_with_every_option() -> PaymentRequest {
     )
 }
 
-#[laravel::test(app = create)]
+#[laravel::test(app = create_with_route)]
 async fn a_handler_starts_a_payment_and_sends_the_customer_to_the_payment_page(app: Application) {
     let http = client::fake().with(
         "sandbox.simplepay.hu/payment/v2/start",
@@ -235,7 +181,7 @@ async fn start_sends_every_optional_field_under_its_official_name(app: Applicati
         .await
         .unwrap();
 
-    let (_, body) = sent(&http, EUR_KEY);
+    let (_, body) = sent(&http);
 
     assert_eq!(
         body,
@@ -326,7 +272,7 @@ async fn the_live_system_has_its_own_url() {
 
         let _ = simplepay.payment().start(&start_request()).await;
 
-        let (url, _) = sent(&http, HUF_KEY);
+        let (url, _) = sent(&http);
         assert_eq!(url, "https://secure.simplepay.hu/payment/v2/start");
     })
     .await;
@@ -358,7 +304,7 @@ async fn finish_charges_a_two_step_payment(app: Application) {
     assert_eq!(response.transaction_id, 12345);
     assert_eq!(response.total, Decimal::from(1000));
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(url, "https://sandbox.simplepay.hu/payment/v2/finish");
     assert_eq!(
@@ -395,7 +341,7 @@ async fn refund_returns_what_is_left_of_the_payment(app: Application) {
     assert_eq!(response.transaction_id, 12345);
     assert_eq!(response.remaining_total, Decimal::from(500));
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(url, "https://sandbox.simplepay.hu/payment/v2/refund");
     assert_eq!(
@@ -460,7 +406,7 @@ async fn query_reads_a_transaction_by_its_identifier(app: Application) {
     );
     assert_eq!(response.method.as_deref(), Some("CARD"));
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(url, "https://sandbox.simplepay.hu/payment/v2/query");
     assert_eq!(
@@ -505,7 +451,7 @@ async fn query_by_order_reference_fills_what_the_transaction_leaves_out(app: App
     assert_eq!(response.merchant, "TEST_EUR_MERCHANT");
     assert_eq!(response.remaining_total, None);
 
-    let (_, body) = sent(&http, EUR_KEY);
+    let (_, body) = sent(&http);
 
     assert_eq!(
         body,
@@ -566,7 +512,7 @@ async fn status_reads_only_the_state_of_a_transaction(app: Application) {
     assert!(!response.end_state);
     assert_eq!(response.merchant, "TEST_HUF_MERCHANT");
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(url, "https://sandbox.simplepay.hu/payment/v2/status");
     assert_eq!(
@@ -607,7 +553,7 @@ async fn status_names_a_transaction_by_its_order_reference(app: Application) {
     assert_eq!(response.status, PaymentStatus::Finished);
     assert!(response.end_state);
 
-    let (_, body) = sent(&http, EUR_KEY);
+    let (_, body) = sent(&http);
 
     assert_eq!(
         body,
@@ -641,7 +587,7 @@ async fn cancel_returns_the_response_as_it_is(app: Application) {
         json!({"transactionId": 12345, "status": "CANCELLED"})
     );
 
-    let (url, body) = sent(&http, HUF_KEY);
+    let (url, body) = sent(&http);
 
     assert_eq!(
         url,
