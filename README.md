@@ -3,7 +3,7 @@
 [SimplePay](https://simplepay.hu) online payment integration for [Laravel Rust](https://github.com/laravel/rust) applications. It is the Rust port of [`netipar/simplepay`](https://github.com/NETipar/simplepay), the Laravel PHP package.
 
 > [!WARNING]
-> The port is under development. The crate is not on crates.io yet, and this version only wires the package into an application: it registers the configuration and the client, without any API call.
+> The port is under development. The crate is not on crates.io yet. This version has the configuration, the signatures, the error codes and the API's enums; it makes no API call yet.
 
 ## Installation
 
@@ -31,15 +31,20 @@ let app = Application::configure()
 
 ## Configuration
 
-The provider reads its settings from the environment:
+The provider reads its settings from the environment. The variable names are the ones the PHP package uses, so an existing `.env` keeps working:
 
+- `SIMPLEPAY_HUF_MERCHANT`, `SIMPLEPAY_HUF_SECRET_KEY`: the forint merchant account. `EUR` and `USD` have the same pair of variables. A currency gets a merchant account only when both are set.
 - `SIMPLEPAY_SANDBOX`: whether API calls go to the SimplePay sandbox. Defaults to `true`.
+- `SIMPLEPAY_TIMEOUT`: how many seconds a started payment stays open. Defaults to `600`.
+- `SIMPLEPAY_GOOGLE_PAY_MERCHANT_ID`, `SIMPLEPAY_GOOGLE_PAY_MERCHANT_NAME`: the settings of merchant-side Google Pay.
+
+An invalid value, such as `SIMPLEPAY_TIMEOUT=soon`, stops the application at startup.
 
 Your application may override a setting in `with_config`, which runs after the provider has read the environment:
 
 ```rust
 use laravel::Application;
-use netipar_simplepay::{SimplePayConfig, SimplePayServiceProvider};
+use netipar_simplepay::{Currency, Merchant, SimplePayConfig, SimplePayServiceProvider};
 
 let app = Application::configure()
 #     .replace_env(laravel::config::Env::default())
@@ -47,10 +52,17 @@ let app = Application::configure()
         providers.add(SimplePayServiceProvider);
     })
     .with_config(|config, _| {
-        config.section_mut::<SimplePayConfig>().sandbox = false;
+        let simplepay = config.section_mut::<SimplePayConfig>();
+
+        simplepay.sandbox = false;
+        simplepay
+            .merchants
+            .insert(Currency::Huf, Merchant::new("MERCHANT_ID", "secret-key"));
     })
     .create();
-# assert!(!app.config().section::<SimplePayConfig>().sandbox);
+# let config = app.config().section::<SimplePayConfig>();
+# assert!(!config.sandbox);
+# assert_eq!(config.merchant(Currency::Huf).unwrap().id, "MERCHANT_ID");
 ```
 
 ## Usage
@@ -64,6 +76,31 @@ use netipar_simplepay::SimplePay;
 pub async fn environment(simplepay: Inject<SimplePay>) -> &'static str {
     if simplepay.is_sandbox() { "sandbox" } else { "live" }
 }
+```
+
+### Signatures
+
+SimplePay signs the exact bytes of a body with the merchant's secret key (HMAC-SHA384, in base64) and sends the result in the `Signature` header. The `signature` module signs and verifies the same way:
+
+```rust
+use netipar_simplepay::signature;
+
+let body = r#"{"orderRef":"ORD-001"}"#;
+let signature = signature::sign("secret-key", body);
+
+assert!(signature::verify("secret-key", body, &signature));
+```
+
+### Error codes
+
+`ErrorCode` knows SimplePay's error codes and their Hungarian descriptions. A code the package does not know yet is still a valid `ErrorCode`:
+
+```rust
+use netipar_simplepay::ErrorCode;
+
+assert_eq!(ErrorCode::THREE_DS_CHALLENGE_REDIRECT.code(), 3004);
+assert_eq!(ErrorCode::new(5083).to_string(), "[5083] Token times szükséges");
+assert_eq!(ErrorCode::new(99999).description(), None);
 ```
 
 ## Testing
