@@ -8,7 +8,7 @@ A képek az alkalmazásod binárisába ágyazódnak, amelyet nagyjából 5,5 MB-
 
 ```toml
 [dependencies]
-netipar-simplepay = { version = "0.1", features = ["assets"] }
+netipar-simplepay = { version = "0.2", features = ["assets"] }
 ```
 
 A feature-rel a service provider a `/vendor/simplepay` alatt szolgálja ki a képeket. Publikálási lépés nincs.
