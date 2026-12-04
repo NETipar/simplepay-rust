@@ -1,6 +1,13 @@
 # Release Notes
 
-## [Unreleased](https://github.com/NETipar/simplepay-rust/compare/v0.1.0...HEAD)
+## [Unreleased](https://github.com/NETipar/simplepay-rust/compare/v0.2.0...HEAD)
+
+## [v0.2.0](https://github.com/NETipar/simplepay-rust/compare/v0.1.0...v0.2.0) - 2026-12-04
+
+### Changed
+
+- Requires `laravel-rust` 0.2. Cargo treats it as incompatible with 0.1, so an application on `laravel-rust` 0.2 could not register the provider of `netipar-simplepay` 0.1. The package's API did not change.
+- Action: raise `netipar-simplepay` to `"0.2"` together with `laravel-rust`. An application that stays on `laravel-rust` 0.1 keeps `netipar-simplepay = "0.1"`.
 
 ## [v0.1.0](https://github.com/NETipar/simplepay-rust/compare/657e13e1027a896709baa89265f9e5950d55202f...v0.1.0) - 2026-12-03
 
