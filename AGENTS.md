@@ -7,6 +7,7 @@ This repository is a Laravel Rust package: a library crate that integrates with 
 - Use the framework's native package APIs (`ServiceProvider`, `Registrar`, typed config sections) before adding abstractions. The package does not depend on third-party package helpers.
 - Keep `laravel-rust` default features disabled, so the package never forces Inertia or MiniJinja on an application. Put test-only framework features under `[dev-dependencies]`.
 - Require `laravel-rust` with a caret version, never an exact pin: an exact pin conflicts with the version an application chose.
+- The crate's minor version follows the framework's. Until 1.0 Cargo treats a new `laravel-rust` minor (0.2, 0.3) as incompatible, so an application on it gets two copies of the framework with a package that requires the older one, and the provider no longer registers. Raise the requirement and the crate's minor version together, and name the framework version in the README's Installation section.
 - Keep the crate name (`netipar-simplepay`), the import name (`netipar_simplepay`), Cargo metadata, documentation, and examples aligned.
 - Keep tests focused on observable package behavior through the public API: provider wiring, configuration, routes, and documentation promises.
 - The examples in `README.md` and in the Markdown guides under `docs/` run as doctests (`build.rs` hands the guides to rustdoc). Hide setup on `# ` lines, and assert what the example promises. Never indent a code block with four spaces in a guide: rustdoc would run it as Rust.

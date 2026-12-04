@@ -8,7 +8,7 @@ The images are embedded in your application's binary, which they make about 5.5 
 
 ```toml
 [dependencies]
-netipar-simplepay = { version = "0.1", features = ["assets"] }
+netipar-simplepay = { version = "0.2", features = ["assets"] }
 ```
 
 With the feature, the service provider serves the images under `/vendor/simplepay`. There is no publishing step.

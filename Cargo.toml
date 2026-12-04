@@ -1,6 +1,6 @@
 [package]
 name = "netipar-simplepay"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 authors = ["NETipar <dev@netipar.hu>"]
@@ -24,7 +24,7 @@ assets = []
 
 [dependencies]
 # Default features stay off so the package does not force Inertia or MiniJinja on an application.
-laravel = { package = "laravel-rust", version = "0.1.5", default-features = false }
+laravel = { package = "laravel-rust", version = "0.2", default-features = false }
 base64 = "0.23"
 hmac = "0.13"
 # `serde-with-float` only adds opt-in serializers; it leaves how an application's own decimals serialize alone.
