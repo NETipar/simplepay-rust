@@ -9,14 +9,14 @@ The guides are in English and in Hungarian: see [Documentation](#documentation).
 
 ## Installation
 
-Requires Rust 1.99+ and `laravel-rust` 0.5. Add the crate to your application's `Cargo.toml`:
+Requires Rust 1.99+ and `laravel-rust` 0.7. Add the crate to your application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-netipar-simplepay = "0.5"
+netipar-simplepay = "0.7"
 ```
 
-An application on an older `laravel-rust` requires the crate version with the same minor version instead: `netipar-simplepay = "0.4"` on 0.4, `"0.2"` on 0.2 and `"0.1"` on 0.1. The minor versions of the framework don't mix in one application. There is no crate version for `laravel-rust` 0.3: raise the framework to 0.4 or later.
+An application on an older `laravel-rust` requires the crate version with the same minor version instead: `netipar-simplepay = "0.5"` on 0.5, `"0.4"` on 0.4, `"0.2"` on 0.2 and `"0.1"` on 0.1. The minor versions of the framework don't mix in one application. There is no crate version for `laravel-rust` 0.3 and 0.6: raise the framework to the next minor version or later.
 
 Then register the service provider in your application's `src/app.rs`:
 
@@ -466,7 +466,7 @@ With the `assets` Cargo feature the provider serves SimplePay's logo pack under 
 
 ```toml
 [dependencies]
-netipar-simplepay = { version = "0.5", features = ["assets"] }
+netipar-simplepay = { version = "0.7", features = ["assets"] }
 ```
 
 ```html
