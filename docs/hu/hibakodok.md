@@ -78,16 +78,27 @@ A táblázatok minden kódot a konstansával és a magyar leírásával adnak me
 | Kód | Konstans | Leírás |
 |-----|------|--------|
 | 999 | `GENERAL_ERROR` | Általános hibakód |
+| 1003 | `TRANSACTION_REJECTED` | Elutasított tranzakció |
+| 1200 | `REQUEST_SIGNATURE_INVALID` | Érvénytelen aláírás |
+| 1400 | `CARD_STORAGE_ERROR` | Kártyatárolási hiba |
+| 1500 | `STORED_CARD_NOT_FOUND_2` | A tárolt kártya nem található |
 | 1529 | `INTERNAL_ERROR` | SimplePay belső hiba |
+| 1600 | `INVALID_EXTERNAL_ID` | Érvénytelen külső azonosító |
+| 1650 | `TRANSACTION_EXISTS_NOT_RESTARTABLE` | A tranzakció már létezik (és nincs újraindíthatóként jelölve) |
+| 1800 | `INVALID_STORED_CARD_AMOUNT` | Érvénytelen összeg tárolt kártyához |
+| 1900 | `INTERNAL_ERROR_3` | Belső hiba |
 | 2999 | `INTERNAL_ERROR_2` | SimplePay belső hiba |
 
 ### Fizetési és kártyahibák (2xxx)
 
 | Kód | Konstans | Leírás |
 |-----|------|--------|
+| 2000 | `CURRENCY_NOT_VALID` | Érvénytelen devizanem |
+| 2001 | `SIMPLE_APP_UNAVAILABLE` | A Simple alkalmazás átmenetileg nem érhető el |
 | 2003 | `INVALID_PASSWORD` | Megadott jelszó érvénytelen |
 | 2004 | `GENERAL_ERROR_2` | Általános hibakód |
 | 2006 | `MERCHANT_NOT_FOUND` | Megadott kereskedő nem található |
+| 2007 | `INVALID_CART_DATA` | Hibás kosáradatok |
 | 2008 | `INVALID_EMAIL` | Megadott e-mail nem megfelelő |
 | 2010 | `INVALID_TRANSACTION_ID` | Megadott tranzakcióazonosító nem megfelelő |
 | 2013 | `INSUFFICIENT_FUNDS` | Nincs elég fedezet a kártyán |
@@ -96,13 +107,16 @@ A táblázatok minden kódot a konstansával és a magyar leírásával adnak me
 | 2019 | `ACQUIRER_TIMEOUT` | Időtúllépés az elfogadói kommunikációban |
 | 2020 | `ACQUIRER_ERROR` | Elfogadó bank oldali hiba |
 | 2021 | `INTERACTIVE_3DS_REQUIRED` | Kártyakibocsátó interaktív 3DS ellenőrzést igényel |
+| 2022 | `REFUND_BEFORE_AUTHORIZATION` | A visszatérítési kérés az autorizáció lezárása előtt érkezett |
 | 2023 | `REPEATED_3DS_FAILED` | A megismételt 3DS ellenőrzés is sikertelen |
 | 2030 | `CARD_NOT_DELETABLE_OR_INVALID_AMOUNT` | Kártya nem törölhető, mert egyenlege pozitív / Megadott összeg helytelen |
 | 2040 | `INVALID_CURRENCY` | Érvénytelen devizanem |
 | 2063 | `CARD_INACTIVE` | Kártya inaktív |
 | 2064 | `INVALID_CARD_DATA` | Hibás bankkártya adatok |
+| 2065 | `CARD_REVOCATION_REQUIRED` | A megadott kártya bevonása szükséges / nem létező kártya |
 | 2066 | `CARD_NOT_CHARGEABLE_OR_LIMIT_EXCEEDED` | Kártya nem terhelhető / limittúllépés miatt |
 | 2068 | `CARD_DATA_ERROR_OR_NOT_EXIST` | Kártya adat hiba / nem létező kártya |
+| 2070 | `CARD_TYPE_NOT_ALLOWED` | Nem engedélyezett vagy nem felismerhető kártyatípus |
 | 2071 | `INVALID_CARD_DATA_OR_NOT_EXIST` | Hibás bankkártya adatok / nem létező kártya |
 | 2072 | `INVALID_CARD_DATA_CHECK_REQUIRED` | Hibásan megadott bankkártya adatok, ellenőrzés szükséges |
 | 2073 | `INVALID_CARD_DATA_CHECK_REQUIRED_2` | Hibásan megadott bankkártya adatok, ellenőrzés szükséges |
@@ -110,6 +124,7 @@ A táblázatok minden kódot a konstansával és a magyar leírásával adnak me
 | 2077 | `INVALID_CVC` | Érvénytelen CVC |
 | 2078 | `GENERAL_CARD_ERROR` | Általános hiba, a kártyakibocsátó bank nem adja meg a hiba okát |
 | 2079 | `ACQUIRER_NOT_AVAILABLE` | A routingnak megfelelő elfogadó bank nem érhető el |
+| 2121 | `INVALID_RECURRING_AMOUNT` | Érvénytelen ismétlődő összeg |
 | 2130 | `INVALID_INPUT_CODE` | Helytelen bemeneti kód |
 | 2131 | `INVALID_ADDRESS` | Helytelen cím megadás |
 | 2132 | `INVALID_BIRTH_DATE` | Helytelen születési dátum |
@@ -127,18 +142,33 @@ A táblázatok minden kódot a konstansával és a magyar leírásával adnak me
 | 3006 | `THREE_DS_CARD_ASSOCIATION_TIMEOUT` | 3DS folyamat hiba - Kártyatársasági válasz nem, vagy késve érkezik meg |
 | 3012 | `THREE_DS_NOT_CAPABLE_CARD` | 3DS folyamat hiba, nem 3DS képes kártya |
 | 3013 | `THREE_DS_PROCESS_ERROR_3` | 3DS folyamat hiba |
+| 3101 | `INVALID_3DS_ISSUER_RESPONSE` | Érvénytelen 3DS válaszüzenet a kibocsátó banktól |
 | 3102 | `INVALID_3DS_VERSION` | Érvénytelen 3DS verzió |
+| 3103 | `THREE_DS_TEMPORARY_OUTAGE` | Átmeneti kiesés a 3DS ellenőrzés során |
+| 3201 | `THREE_DS_DATA_MISSING` | Hiányos 3DS adatok |
+| 3202 | `THREE_DS_DATA_ERROR` | Hibás 3DS adatok |
 | 3203 | `THREE_DS_DATA_FORMAT_ERROR` | 3DS adat formátum hiba, vagy szükséges adat hiánya |
+| 3204 | `THREE_DS_DUPLICATE_DATA` | Duplikált 3DS adatok |
+| 3301 | `THREE_DS_DUPLICATE_ID` | Duplikált 3DS azonosító |
+| 3302 | `THREE_DS_ENCRYPTION_ERROR` | Hibás titkosítású 3DS adatok |
 | 3303 | `THREE_DS_INTERNAL_ERROR` | 3DS belső hiba, érvénytelen 3DS végpont |
+| 3304 | `THREE_DS_INVALID_ISO_CODE` | Nem megfelelő ISO kód a 3DS adatokban |
+| 3305 | `THREE_DS_INVALID_TRANSACTION_DATA` | Nem megfelelő tranzakciós adatok a 3DS ellenőrzés során |
+| 3306 | `THREE_DS_INVALID_MCC` | Az egyedi VPOS-nál beállított MCC kód érvénytelen |
+| 3307 | `THREE_DS_VERSION_UNDETERMINED` | A kártyával kompatibilis 3DS verzió nem állapítható meg |
 | 3402 | `THREE_DS_VERIFICATION_TIMEOUT` | 3DS ellenőrzési folyamat időtúllépés |
 | 3403 | `THREE_DS_TEMPORARY_ERROR` | 3DS átmeneti rendszerhiba |
 | 3404 | `THREE_DS_PERMANENT_ERROR` | 3DS tartósan fennálló rendszerhiba |
+| 3405 | `THREE_DS_SYSTEM_ERROR` | 3DS rendszerhiba |
+| 3500 | `THREE_DS_ACS_GENERAL_ERROR` | 3DS ACS általános hiba, kártyakibocsátó bank oldal |
 | 3501 | `THREE_DS_ACS_CANCELLED_BY_USER` | 3DS ACS - a felhasználó megszakította az interaktív azonosítást |
 | 3504 | `THREE_DS_ACS_TIMEOUT` | 3DS ACS timeout, kártyakibocsátó bank oldal |
 | 3505 | `THREE_DS_ACS_NO_RESPONSE` | 3DS ACS timeout, kártyakibocsátó bank oldalról nem érkezik válasz |
 | 3506 | `THREE_DS_ACS_TRANSACTION_ERROR` | 3DS ACS tranzakció hiba, kártyakibocsátó bank oldali |
 | 3507 | `THREE_DS_ACS_UNKNOWN_ERROR` | 3DS ACS ismeretlen hiba, kártyakibocsátó bank oldal |
 | 3508 | `THREE_DS_ACS_COMPONENT_ERROR` | 3DS ACS tranzakció hiba, kártyakibocsátó bank oldali komponensben |
+| 3911 | `THREE_DS_DATA_ERROR_2` | Hibás 3DS adatok |
+| 3912 | `THREE_DS_DATA_ERROR_3` | Hibás 3DS adatok |
 
 ### API hibák (5xxx)
 
@@ -390,6 +420,15 @@ A táblázatok minden kódot a konstansával és a magyar leírásával adnak me
 | 5507 | `BROWSER_HEIGHT_REQUIRED` | Böngésző magasság kötelező |
 | 5508 | `BROWSER_WIDTH_REQUIRED` | Böngésző szélesség kötelező |
 | 5509 | `BROWSER_TZ_REQUIRED` | Böngésző tz kötelező |
+| 5511 | `INVALID_BROWSER_ACCEPT` | Érvénytelen böngésző accept |
+| 5512 | `INVALID_BROWSER_AGENT` | Érvénytelen böngésző agent |
+| 5513 | `INVALID_BROWSER_IP` | Érvénytelen böngésző IP-cím |
+| 5514 | `INVALID_BROWSER_JAVA` | Érvénytelen böngésző java |
+| 5515 | `INVALID_BROWSER_LANGUAGE` | Érvénytelen böngésző nyelv |
+| 5516 | `INVALID_BROWSER_COLOR` | Érvénytelen böngésző szín |
+| 5517 | `INVALID_BROWSER_HEIGHT` | Érvénytelen böngésző magasság |
+| 5518 | `INVALID_BROWSER_WIDTH` | Érvénytelen böngésző szélesség |
+| 5519 | `INVALID_BROWSER_TZ` | Érvénytelen böngésző tz |
 | 5530 | `INVALID_TYPE` | Érvénytelen type |
 | 5555 | `RAVEN_CALL_ERROR` | Hiba a Raven hívás során |
 

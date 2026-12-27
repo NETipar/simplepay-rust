@@ -28,6 +28,45 @@ fn the_first_and_the_last_code_of_the_list_are_known() {
 }
 
 #[test]
+fn the_guides_list_every_code_with_its_constant_and_description() {
+    let english = documented_codes(include_str!("../docs/en/error-codes.md"));
+    let hungarian = documented_codes(include_str!("../docs/hu/hibakodok.md"));
+
+    assert_eq!(english.len(), 390);
+    assert_eq!(hungarian.len(), 390);
+
+    for ((code, constant, _), (hungarian_code, hungarian_constant, description)) in
+        english.iter().zip(&hungarian)
+    {
+        assert_eq!((code, constant), (hungarian_code, hungarian_constant));
+        assert_eq!(ErrorCode::new(*code).description(), Some(*description));
+    }
+}
+
+/// The rows of a guide's code tables: the code, its constant and its description.
+fn documented_codes(guide: &str) -> Vec<(u32, &str, &str)> {
+    guide
+        .lines()
+        .filter_map(|line| {
+            let mut cells = line.trim_matches('|').splitn(3, '|').map(str::trim);
+
+            Some((cells.next()?.parse().ok()?, cells.next()?, cells.next()?))
+        })
+        .collect()
+}
+
+#[test]
+fn a_code_only_the_english_documentation_lists_is_known() {
+    assert_eq!(ErrorCode::CARD_TYPE_NOT_ALLOWED.code(), 2070);
+    assert_eq!(
+        ErrorCode::CARD_TYPE_NOT_ALLOWED.description(),
+        Some("Nem engedélyezett vagy nem felismerhető kártyatípus")
+    );
+    assert_eq!(ErrorCode::THREE_DS_VERSION_UNDETERMINED.code(), 3307);
+    assert_eq!(ErrorCode::INVALID_BROWSER_TZ.code(), 5519);
+}
+
+#[test]
 fn an_unknown_code_is_still_a_code() {
     let code = ErrorCode::new(99999);
 

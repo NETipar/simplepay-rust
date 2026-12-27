@@ -78,16 +78,27 @@ The tables give each code with its constant and an English description.
 | Code | Constant | Description |
 |------|------|-------------|
 | 999 | `GENERAL_ERROR` | General error |
+| 1003 | `TRANSACTION_REJECTED` | Rejected transaction |
+| 1200 | `REQUEST_SIGNATURE_INVALID` | Invalid signature |
+| 1400 | `CARD_STORAGE_ERROR` | Card storage error |
+| 1500 | `STORED_CARD_NOT_FOUND_2` | Stored card not found |
 | 1529 | `INTERNAL_ERROR` | SimplePay internal error |
+| 1600 | `INVALID_EXTERNAL_ID` | Invalid external identifier |
+| 1650 | `TRANSACTION_EXISTS_NOT_RESTARTABLE` | Transaction already exists (and is not marked as restartable) |
+| 1800 | `INVALID_STORED_CARD_AMOUNT` | Invalid amount for stored card |
+| 1900 | `INTERNAL_ERROR_3` | Internal error |
 | 2999 | `INTERNAL_ERROR_2` | SimplePay internal error |
 
 ### Payment & Card Errors (2xxx)
 
 | Code | Constant | Description |
 |------|------|-------------|
+| 2000 | `CURRENCY_NOT_VALID` | Invalid currency |
+| 2001 | `SIMPLE_APP_UNAVAILABLE` | Simple app temporarily unavailable |
 | 2003 | `INVALID_PASSWORD` | Invalid password |
 | 2004 | `GENERAL_ERROR_2` | General error |
 | 2006 | `MERCHANT_NOT_FOUND` | Merchant not found |
+| 2007 | `INVALID_CART_DATA` | Invalid cart data |
 | 2008 | `INVALID_EMAIL` | Invalid email address |
 | 2010 | `INVALID_TRANSACTION_ID` | Invalid transaction ID |
 | 2013 | `INSUFFICIENT_FUNDS` | Insufficient funds on card |
@@ -96,13 +107,16 @@ The tables give each code with its constant and an English description.
 | 2019 | `ACQUIRER_TIMEOUT` | Acquirer communication timeout |
 | 2020 | `ACQUIRER_ERROR` | Acquirer bank error |
 | 2021 | `INTERACTIVE_3DS_REQUIRED` | Card issuer requires interactive 3DS verification |
+| 2022 | `REFUND_BEFORE_AUTHORIZATION` | Refund requested before the authorization was completed |
 | 2023 | `REPEATED_3DS_FAILED` | Repeated 3DS verification also failed |
 | 2030 | `CARD_NOT_DELETABLE_OR_INVALID_AMOUNT` | Card not deletable (positive balance) / Invalid amount |
 | 2040 | `INVALID_CURRENCY` | Invalid currency |
 | 2063 | `CARD_INACTIVE` | Card inactive |
 | 2064 | `INVALID_CARD_DATA` | Invalid card data |
+| 2065 | `CARD_REVOCATION_REQUIRED` | Card must be revoked / card does not exist |
 | 2066 | `CARD_NOT_CHARGEABLE_OR_LIMIT_EXCEEDED` | Card not chargeable / limit exceeded |
 | 2068 | `CARD_DATA_ERROR_OR_NOT_EXIST` | Card data error / card does not exist |
+| 2070 | `CARD_TYPE_NOT_ALLOWED` | Card type not allowed or not recognized |
 | 2071 | `INVALID_CARD_DATA_OR_NOT_EXIST` | Invalid card data / card does not exist |
 | 2072 | `INVALID_CARD_DATA_CHECK_REQUIRED` | Invalid card data, verification required |
 | 2073 | `INVALID_CARD_DATA_CHECK_REQUIRED_2` | Invalid card data, verification required |
@@ -110,6 +124,7 @@ The tables give each code with its constant and an English description.
 | 2077 | `INVALID_CVC` | Invalid CVC |
 | 2078 | `GENERAL_CARD_ERROR` | General error, card issuer does not disclose the reason |
 | 2079 | `ACQUIRER_NOT_AVAILABLE` | Acquirer bank not available for routing |
+| 2121 | `INVALID_RECURRING_AMOUNT` | Invalid recurring amount |
 | 2130 | `INVALID_INPUT_CODE` | Invalid input code |
 | 2131 | `INVALID_ADDRESS` | Invalid address |
 | 2132 | `INVALID_BIRTH_DATE` | Invalid birth date |
@@ -127,18 +142,33 @@ The tables give each code with its constant and an English description.
 | 3006 | `THREE_DS_CARD_ASSOCIATION_TIMEOUT` | 3DS error - Card association response missing or delayed |
 | 3012 | `THREE_DS_NOT_CAPABLE_CARD` | 3DS error, card not 3DS capable |
 | 3013 | `THREE_DS_PROCESS_ERROR_3` | 3DS process error |
+| 3101 | `INVALID_3DS_ISSUER_RESPONSE` | Invalid 3DS response from the issuing bank |
 | 3102 | `INVALID_3DS_VERSION` | Invalid 3DS version |
+| 3103 | `THREE_DS_TEMPORARY_OUTAGE` | Temporary outage during 3DS verification |
+| 3201 | `THREE_DS_DATA_MISSING` | Incomplete 3DS data |
+| 3202 | `THREE_DS_DATA_ERROR` | Incorrect 3DS data |
 | 3203 | `THREE_DS_DATA_FORMAT_ERROR` | 3DS data format error or missing required data |
+| 3204 | `THREE_DS_DUPLICATE_DATA` | Duplicate 3DS data |
+| 3301 | `THREE_DS_DUPLICATE_ID` | Duplicate 3DS ID |
+| 3302 | `THREE_DS_ENCRYPTION_ERROR` | 3DS data with incorrect encryption |
 | 3303 | `THREE_DS_INTERNAL_ERROR` | 3DS internal error, invalid 3DS endpoint |
+| 3304 | `THREE_DS_INVALID_ISO_CODE` | Incorrect ISO code in the 3DS data |
+| 3305 | `THREE_DS_INVALID_TRANSACTION_DATA` | Incorrect transaction data during 3DS verification |
+| 3306 | `THREE_DS_INVALID_MCC` | Invalid MCC code configured for the custom VPOS |
+| 3307 | `THREE_DS_VERSION_UNDETERMINED` | 3DS version supported by the card cannot be determined |
 | 3402 | `THREE_DS_VERIFICATION_TIMEOUT` | 3DS verification process timeout |
 | 3403 | `THREE_DS_TEMPORARY_ERROR` | 3DS temporary system error |
 | 3404 | `THREE_DS_PERMANENT_ERROR` | 3DS permanent system error |
+| 3405 | `THREE_DS_SYSTEM_ERROR` | 3DS system error |
+| 3500 | `THREE_DS_ACS_GENERAL_ERROR` | 3DS ACS general error, card issuer side |
 | 3501 | `THREE_DS_ACS_CANCELLED_BY_USER` | 3DS ACS - user cancelled interactive authentication |
 | 3504 | `THREE_DS_ACS_TIMEOUT` | 3DS ACS timeout, card issuer side |
 | 3505 | `THREE_DS_ACS_NO_RESPONSE` | 3DS ACS timeout, no response from card issuer |
 | 3506 | `THREE_DS_ACS_TRANSACTION_ERROR` | 3DS ACS transaction error, card issuer side |
 | 3507 | `THREE_DS_ACS_UNKNOWN_ERROR` | 3DS ACS unknown error, card issuer side |
 | 3508 | `THREE_DS_ACS_COMPONENT_ERROR` | 3DS ACS transaction error in card issuer component |
+| 3911 | `THREE_DS_DATA_ERROR_2` | Incorrect 3DS data |
+| 3912 | `THREE_DS_DATA_ERROR_3` | Incorrect 3DS data |
 
 ### API Errors (5xxx)
 
@@ -390,6 +420,15 @@ The tables give each code with its constant and an English description.
 | 5507 | `BROWSER_HEIGHT_REQUIRED` | Browser height required |
 | 5508 | `BROWSER_WIDTH_REQUIRED` | Browser width required |
 | 5509 | `BROWSER_TZ_REQUIRED` | Browser timezone required |
+| 5511 | `INVALID_BROWSER_ACCEPT` | Invalid browser accept |
+| 5512 | `INVALID_BROWSER_AGENT` | Invalid browser agent |
+| 5513 | `INVALID_BROWSER_IP` | Invalid browser IP address |
+| 5514 | `INVALID_BROWSER_JAVA` | Invalid browser java |
+| 5515 | `INVALID_BROWSER_LANGUAGE` | Invalid browser language |
+| 5516 | `INVALID_BROWSER_COLOR` | Invalid browser color |
+| 5517 | `INVALID_BROWSER_HEIGHT` | Invalid browser height |
+| 5518 | `INVALID_BROWSER_WIDTH` | Invalid browser width |
+| 5519 | `INVALID_BROWSER_TZ` | Invalid browser timezone |
 | 5530 | `INVALID_TYPE` | Invalid type |
 | 5555 | `RAVEN_CALL_ERROR` | Raven call error |
 
