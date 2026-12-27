@@ -1,6 +1,22 @@
 # Release Notes
 
-## [Unreleased](https://github.com/NETipar/simplepay-rust/compare/v0.2.0...HEAD)
+## [Unreleased](https://github.com/NETipar/simplepay-rust/compare/v0.4.0...HEAD)
+
+## [v0.4.0](https://github.com/NETipar/simplepay-rust/compare/v0.2.0...v0.4.0) - 2026-12-27
+
+### Added
+
+- 39 error codes that SimplePay's developer portal and English documentation list, such as `2070` (card type not allowed) and `3307` (3DS version cannot be determined). `ErrorCode` knows 390 codes. Where SimplePay publishes no Hungarian text, the description is a translation of the English one.
+
+### Changed
+
+- Requires `laravel-rust` 0.4. Cargo treats it as incompatible with 0.2 and 0.3, so an application on `laravel-rust` 0.4 could not register the provider of `netipar-simplepay` 0.2. There is no crate version for `laravel-rust` 0.3.
+- Action: raise `netipar-simplepay` to `"0.4"` together with `laravel-rust`. An application that stays on `laravel-rust` 0.2 keeps `netipar-simplepay = "0.2"`.
+- Requires `serde_json` 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
+
+### Documentation
+
+- The English and Hungarian error code guides list the new codes.
 
 ## [v0.2.0](https://github.com/NETipar/simplepay-rust/compare/v0.1.0...v0.2.0) - 2026-12-04
 
