@@ -38,6 +38,18 @@ Az `eam_type` megmondja, hogyan indítja a vásárló a fizetést:
 - `6`: deeplink és NFC
 - `7`: mindhárom
 
+A kérés a [fizetésindítás](fizetes-inditas.md) opcionális mezőit is ismeri: `invoice`, `delivery`, `items`, `customer`, `shipping_cost`, `discount`, `two_step`, `urls`, `may_select_email`, `may_select_invoice` és `may_select_delivery`.
+
+```rust
+use netipar_simplepay::{Address, Currency, EamStartRequest};
+
+let request = EamStartRequest::new(Currency::Huf, 3000, "ORDER-EAM-2", "customer@example.com", "https://example.com/simplepay/back")
+    .invoice(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+    .delivery(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+    .shipping_cost(500)
+    .two_step(false);
+```
+
 A még `INIT` állapotú tranzakció megszakítható a `payment().cancel()` hívással; lásd [Lekérdezés, visszatérítés és megszakítás](lekerdezes-es-sztorno.md). A SimplePay sandboxában az elindított azonnali fizetés rögtön `INPAYMENT` állapotú, és a megszakítást a rendszer elutasítja.
 
 ## Apple Pay a saját fizetési oldalon
@@ -72,5 +84,22 @@ pub async fn complete(simplepay: &SimplePay, transaction_id: u64, token: &str) -
 ```
 
 Az `ApplePayStartRequest::new` utolsó argumentuma az a teljes domainnév, amelyet a SimplePay-nél Apple Pay-hez regisztráltál. Az `ApplePayDoRequest` tokenje `applePayToken` néven megy el; a kérés `Debug` kimenete és a kérésnapló kitakarja.
+
+A munkamenetnek `invoice`, `delivery`, `items`, `customer`, `shipping_cost`, `discount` és `three_ds_req_auth_method` is megadható, ugyanazzal a jelentéssel, mint a [fizetésindításnál](fizetes-inditas.md):
+
+```rust
+use netipar_simplepay::{Address, ApplePayStartRequest, Currency};
+
+let request = ApplePayStartRequest::new(
+    Currency::Huf,
+    1500,
+    "ORDER-AP-2",
+    "customer@example.com",
+    "https://example.com/simplepay/back",
+    "shop.example.com",
+)
+.invoice(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+.three_ds_req_auth_method("02");
+```
 
 A Google Pay-ről lásd: [Google Pay a saját fizetési oldalon](google-pay.md).
