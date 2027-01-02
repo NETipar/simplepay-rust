@@ -4,7 +4,7 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 
 use super::secret::Secret;
-use crate::Currency;
+use crate::{Address, Currency, Item};
 
 /// An Apple Pay session to start with
 /// [`PaymentService::start_apple_pay`](crate::PaymentService::start_apple_pay).
@@ -35,6 +35,29 @@ pub struct ApplePayStartRequest {
     // The service turns it into the moment the payment times out.
     #[serde(skip)]
     pub(crate) timeout: Option<Duration>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    items: Option<Vec<Item>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<Address>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    shipping_cost: Option<Decimal>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    discount: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    customer: Option<String>,
+    #[serde(
+        rename = "threeDSReqAuthMethod",
+        skip_serializing_if = "Option::is_none"
+    )]
+    three_ds_req_auth_method: Option<String>,
 }
 
 impl ApplePayStartRequest {
@@ -58,7 +81,21 @@ impl ApplePayStartRequest {
             domain: domain.into(),
             language: "HU".to_owned(),
             timeout: None,
+            items: None,
+            invoice: None,
+            delivery: None,
+            shipping_cost: None,
+            discount: None,
+            customer: None,
+            three_ds_req_auth_method: None,
         }
+    }
+
+    /// The lines of the order.
+    #[must_use]
+    pub fn items(mut self, items: impl IntoIterator<Item = Item>) -> Self {
+        self.items = Some(items.into_iter().collect());
+        self
     }
 
     default_setters! {
@@ -69,6 +106,19 @@ impl ApplePayStartRequest {
     setters! {
         /// How long the payment stays open, instead of the configured timeout.
         timeout: Duration,
+        /// The billing address.
+        invoice: Address,
+        /// The delivery address.
+        delivery: Address,
+        /// The shipping cost, which SimplePay adds to the amount to pay.
+        shipping_cost: Decimal,
+        /// The discount, which SimplePay takes off the amount to pay.
+        discount: Decimal,
+        /// The customer's name, when it differs from the name of the billing address.
+        customer: String,
+        /// How the customer is registered with you, sent as `threeDSReqAuthMethod`: `01` for a
+        /// guest, `02` for a customer registered with you, `05` for a third-party login.
+        three_ds_req_auth_method: String,
     }
 }
 

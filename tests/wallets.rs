@@ -1,5 +1,5 @@
 //! Instant payments, Apple Pay and Google Pay against a faked SimplePay API. The expected bodies
-//! follow the PHP package's tests.
+//! follow the PHP package's tests, and the official SDK samples for the fields it doesn't have.
 
 use std::time::Duration;
 
@@ -7,7 +7,7 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use netipar_simplepay::{
     Address, ApplePayDoRequest, ApplePayStartRequest, Currency, Decimal, EamStartRequest, Error,
-    ErrorCode, GooglePayDoRequest, SimplePay, SimplePayConfig,
+    ErrorCode, GooglePayDoRequest, Item, RedirectUrls, SimplePay, SimplePayConfig,
 };
 use serde_json::Value;
 
@@ -128,6 +128,96 @@ async fn an_instant_payment_defaults_to_a_qr_code_in_hungarian(app: Application)
 }
 
 #[laravel::test(app = create)]
+async fn an_instant_payment_sends_every_optional_field_under_its_official_name(app: Application) {
+    app.travel_to(noon());
+
+    let http = client::fake().with("*/v2/starteam", accepted(HUF_KEY));
+
+    let simplepay = app.resolve::<SimplePay>().await;
+    simplepay
+        .payment()
+        .start_eam(
+            // The customer gives the email address on the payment page.
+            &EamStartRequest::new(Currency::Huf, 3000, "EAM-1", "", "https://example.com/back")
+                .invoice(Address::new(
+                    "John Doe",
+                    "hu",
+                    "Budapest",
+                    "1111",
+                    "Main Street 1",
+                ))
+                .delivery(Address::new(
+                    "Jane Doe",
+                    "hu",
+                    "Debrecen",
+                    "4024",
+                    "Side Street 2",
+                ))
+                .shipping_cost(20)
+                .discount(Decimal::new(250, 2))
+                .customer("John Doe")
+                .items([Item::new("Product", 5)])
+                .two_step(true)
+                .urls(RedirectUrls::new(
+                    "https://example.com/payment/success",
+                    "https://example.com/payment/fail",
+                    "https://example.com/payment/cancel",
+                    "https://example.com/payment/timeout",
+                ))
+                .may_select_email(true)
+                .may_select_invoice(true)
+                .may_select_delivery(["HU", "AT"]),
+        )
+        .await
+        .unwrap();
+
+    let (_, body) = sent(&http);
+
+    assert_eq!(
+        body,
+        json!({
+            "merchant": "TEST_HUF_MERCHANT",
+            "orderRef": "EAM-1",
+            "currency": "HUF",
+            "total": 3000.0,
+            "language": "HU",
+            "eamType": 1,
+            "timeout": "2026-12-03T12:10:00+00:00",
+            "url": "https://example.com/back",
+            "invoice": {
+                "name": "John Doe",
+                "country": "hu",
+                "city": "Budapest",
+                "zip": "1111",
+                "address": "Main Street 1",
+            },
+            "delivery": {
+                "name": "Jane Doe",
+                "country": "hu",
+                "city": "Debrecen",
+                "zip": "4024",
+                "address": "Side Street 2",
+            },
+            "shippingCost": 20.0,
+            "discount": 2.5,
+            "customer": "John Doe",
+            "items": [{"title": "Product", "amount": 1, "price": 5.0}],
+            "twoStep": true,
+            "urls": {
+                "success": "https://example.com/payment/success",
+                "fail": "https://example.com/payment/fail",
+                "cancel": "https://example.com/payment/cancel",
+                "timeout": "https://example.com/payment/timeout",
+            },
+            "maySelectEmail": true,
+            "maySelectInvoice": true,
+            "maySelectDelivery": ["HU", "AT"],
+            "sdkVersion": SDK_VERSION,
+        })
+    );
+}
+
+#[laravel::test(app = create)]
 async fn an_apple_pay_session_names_the_registered_domain(app: Application) {
     app.travel_to(noon());
 
@@ -168,6 +258,85 @@ async fn an_apple_pay_session_names_the_registered_domain(app: Application) {
             "domain": "shop.example.com",
             "timeout": "2026-12-03T12:10:00+00:00",
             "url": "https://example.com/back",
+            "sdkVersion": SDK_VERSION,
+        })
+    );
+}
+
+#[laravel::test(app = create)]
+async fn an_apple_pay_session_sends_every_optional_field_under_its_official_name(app: Application) {
+    app.travel_to(noon());
+
+    let http = client::fake().with("*/v2/startapplepay", accepted(HUF_KEY));
+
+    let simplepay = app.resolve::<SimplePay>().await;
+    simplepay
+        .payment()
+        .start_apple_pay(
+            &ApplePayStartRequest::new(
+                Currency::Huf,
+                10,
+                "AP-1",
+                "test@example.com",
+                "https://example.com/back",
+                "shop.example.com",
+            )
+            .invoice(Address::new(
+                "John Doe",
+                "hu",
+                "Budapest",
+                "1111",
+                "Main Street 1",
+            ))
+            .delivery(Address::new(
+                "Jane Doe",
+                "hu",
+                "Debrecen",
+                "4024",
+                "Side Street 2",
+            ))
+            .shipping_cost(20)
+            .discount(Decimal::new(250, 2))
+            .customer("John Doe")
+            .items([Item::new("Product", 5)])
+            .three_ds_req_auth_method("02"),
+        )
+        .await
+        .unwrap();
+
+    let (_, body) = sent(&http);
+
+    assert_eq!(
+        body,
+        json!({
+            "merchant": "TEST_HUF_MERCHANT",
+            "orderRef": "AP-1",
+            "currency": "HUF",
+            "total": 10.0,
+            "customerEmail": "test@example.com",
+            "language": "HU",
+            "domain": "shop.example.com",
+            "timeout": "2026-12-03T12:10:00+00:00",
+            "url": "https://example.com/back",
+            "invoice": {
+                "name": "John Doe",
+                "country": "hu",
+                "city": "Budapest",
+                "zip": "1111",
+                "address": "Main Street 1",
+            },
+            "delivery": {
+                "name": "Jane Doe",
+                "country": "hu",
+                "city": "Debrecen",
+                "zip": "4024",
+                "address": "Side Street 2",
+            },
+            "shippingCost": 20.0,
+            "discount": 2.5,
+            "customer": "John Doe",
+            "items": [{"title": "Product", "amount": 1, "price": 5.0}],
+            "threeDSReqAuthMethod": "02",
             "sdkVersion": SDK_VERSION,
         })
     );

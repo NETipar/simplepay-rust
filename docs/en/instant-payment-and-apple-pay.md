@@ -38,6 +38,18 @@ pub async fn start(simplepay: &SimplePay) -> Result<(), Error> {
 - `6`: deeplink and NFC
 - `7`: all three
 
+The request also takes the optional fields of a [payment start](payment-start.md): `invoice`, `delivery`, `items`, `customer`, `shipping_cost`, `discount`, `two_step`, `urls`, `may_select_email`, `may_select_invoice` and `may_select_delivery`.
+
+```rust
+use netipar_simplepay::{Address, Currency, EamStartRequest};
+
+let request = EamStartRequest::new(Currency::Huf, 3000, "ORDER-EAM-2", "customer@example.com", "https://example.com/simplepay/back")
+    .invoice(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+    .delivery(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+    .shipping_cost(500)
+    .two_step(false);
+```
+
 A transaction that is still in the `INIT` status can be cancelled with `payment().cancel()`; see [Query, refund and cancel](query-refund-cancel.md). In SimplePay's sandbox a started instant payment is `INPAYMENT` at once, and the cancellation is refused.
 
 ## Apple Pay on your own checkout page
@@ -72,5 +84,22 @@ pub async fn complete(simplepay: &SimplePay, transaction_id: u64, token: &str) -
 ```
 
 The last argument of `ApplePayStartRequest::new` is the fully qualified domain name registered for Apple Pay at SimplePay. The token of `ApplePayDoRequest` is sent as `applePayToken`; the request's `Debug` output and the request log hide it.
+
+The session also takes `invoice`, `delivery`, `items`, `customer`, `shipping_cost`, `discount` and `three_ds_req_auth_method`, with the same meaning as on a [payment start](payment-start.md):
+
+```rust
+use netipar_simplepay::{Address, ApplePayStartRequest, Currency};
+
+let request = ApplePayStartRequest::new(
+    Currency::Huf,
+    1500,
+    "ORDER-AP-2",
+    "customer@example.com",
+    "https://example.com/simplepay/back",
+    "shop.example.com",
+)
+.invoice(Address::new("John Doe", "hu", "Budapest", "1111", "Main Street 1"))
+.three_ds_req_auth_method("02");
+```
 
 For Google Pay, see [Google Pay on your own checkout page](google-pay.md).

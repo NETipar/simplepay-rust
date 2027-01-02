@@ -3,7 +3,7 @@ use std::time::Duration;
 use rust_decimal::Decimal;
 use serde::Serialize;
 
-use crate::{Currency, Item};
+use crate::{Address, Currency, Item, RedirectUrls};
 
 /// An instant payment (EAM, known as qvik) to start with
 /// [`PaymentService::start_eam`](crate::PaymentService::start_eam).
@@ -28,6 +28,8 @@ pub struct EamStartRequest {
     #[serde(serialize_with = "rust_decimal::serde::float::serialize")]
     total: Decimal,
     order_ref: String,
+    // Left out when empty: `may_select_email` lets the customer give it on the payment page.
+    #[serde(skip_serializing_if = "String::is_empty")]
     customer_email: String,
     url: String,
     language: String,
@@ -37,6 +39,32 @@ pub struct EamStartRequest {
     pub(crate) timeout: Option<Duration>,
     #[serde(skip_serializing_if = "Option::is_none")]
     items: Option<Vec<Item>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<Address>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    two_step: Option<bool>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    shipping_cost: Option<Decimal>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "rust_decimal::serde::float_option::serialize"
+    )]
+    discount: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    customer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    urls: Option<RedirectUrls>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_email: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_invoice: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    may_select_delivery: Option<Vec<String>>,
 }
 
 impl EamStartRequest {
@@ -59,6 +87,16 @@ impl EamStartRequest {
             eam_type: 1,
             timeout: None,
             items: None,
+            invoice: None,
+            delivery: None,
+            two_step: None,
+            shipping_cost: None,
+            discount: None,
+            customer: None,
+            urls: None,
+            may_select_email: None,
+            may_select_invoice: None,
+            may_select_delivery: None,
         }
     }
 
@@ -66,6 +104,17 @@ impl EamStartRequest {
     #[must_use]
     pub fn items(mut self, items: impl IntoIterator<Item = Item>) -> Self {
         self.items = Some(items.into_iter().collect());
+        self
+    }
+
+    /// Lets the customer give a delivery address on the payment page, when you don't know it.
+    /// List the two-letter codes of every country you deliver to; the customer chooses from them.
+    #[must_use]
+    pub fn may_select_delivery(
+        mut self,
+        countries: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.may_select_delivery = Some(countries.into_iter().map(Into::into).collect());
         self
     }
 
@@ -85,5 +134,26 @@ impl EamStartRequest {
     setters! {
         /// How long the payment stays open, instead of the configured timeout.
         timeout: Duration,
+        /// The billing address.
+        invoice: Address,
+        /// The delivery address.
+        delivery: Address,
+        /// The shipping cost, which SimplePay adds to the amount to pay.
+        shipping_cost: Decimal,
+        /// The discount, which SimplePay takes off the amount to pay.
+        discount: Decimal,
+        /// The customer's name, when it differs from the name of the billing address.
+        customer: String,
+        /// Whether the payment is two-step. `true` only reserves the amount until you finish the
+        /// payment; `false` charges it at once, even on a two-step merchant account.
+        two_step: bool,
+        /// A URL for each outcome of the payment. SimplePay ignores the single `url` when they
+        /// are set.
+        urls: RedirectUrls,
+        /// Lets the customer give their email address on the payment page, when you don't know
+        /// it. Start the request with an empty email address then.
+        may_select_email: bool,
+        /// Lets the customer give their billing data on the payment page, when you don't know it.
+        may_select_invoice: bool,
     }
 }
